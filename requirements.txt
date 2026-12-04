@@ -1,0 +1,8 @@
+       # Core scientific computing
+numpy
+scipy
+matplotlib
+
+# Jupyter environment
+jupyter
+ipykernel
