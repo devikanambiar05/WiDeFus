@@ -2,7 +2,7 @@
 
 Tests of the physical assumptions behind WiDeFus (Chen, Li, Meng, Xiao, IEEE TCCN vol. 12, 2026), on simulated and real WiFi CSI.
 
-Everything in this folder was added by Kartikey. Nothing outside it was changed. Devika's code at the repo root (`sim/`, `decomp/`, `preprocessing/`, `experiments/`, `notes.md`) is untouched. The few of her files we needed were copied into `core/`, and the header of each copy says where it came from.
+Kartikey's workspace. It holds the WiDeFus critique experiments, and will hold the metrics, the benchmark runner, the statistics and the real-data (OPERAnet) work. Devika's methods, pipelines and simulator v2 live in `comparison/`. The plan both follow is Devika's WiDeFus_Implementation_Guide_v2. Devika's code at the repo root (`sim/`, `decomp/`, `preprocessing/`, `experiments/`, `notes.md`) is untouched. The few of her files we needed were copied into `core/`, and the header of each copy says where it came from.
 
 ## What we found, in short
 
@@ -36,7 +36,6 @@ phase_model_study/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
     fetch_operanet.py      downloads single OPERAnet recordings from figshare
   docs/
-    COMPARISON_PLAN.md   plan for the Hermite vs Fourier vs wavelet comparison (Devika)
     GIT_WORKFLOW.md      how we push without clashing
   data/                  OPERAnet .mat files go here (not committed, too large)
   results/               CSV and text outputs

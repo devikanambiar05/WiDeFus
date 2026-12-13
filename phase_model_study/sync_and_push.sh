@@ -7,7 +7,10 @@
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 BRANCH="$(git rev-parse --abbrev-ref HEAD)"
-OURS="phase_model_study"
+# Kartikey works only in phase_model_study/. Commits touching anything else are refused.
+OWNED=(
+    phase_model_study
+)
 
 if [ -n "$(git status --porcelain)" ]; then
     echo "Uncommitted changes. Commit or stash them first:"
@@ -16,10 +19,11 @@ if [ -n "$(git status --porcelain)" ]; then
 fi
 
 check_outside() {
-    local outside
-    outside="$(git diff --name-only "origin/$BRANCH...HEAD" -- . ":(exclude)$OURS")"
+    local outside excludes=()
+    for p in "${OWNED[@]}"; do excludes+=(":(exclude)$p"); done
+    outside="$(git diff --name-only "origin/$BRANCH...HEAD" -- . "${excludes[@]}")"
     if [ -n "$outside" ]; then
-        echo "Your local commits change files outside $OURS/. Not pushing:"
+        echo "Your local commits change files outside phase_model_study/. Not pushing:"
         echo "$outside"
         exit 1
     fi
