@@ -1,0 +1,158 @@
+# Findings
+
+Results log for `phase_model_study/`. The numbers below come from runs in WSL on Kartikey's machine. The raw outputs are in `results/` and `figures/`.
+
+## 1. Fairness rules
+
+We fixed these before looking at any result and kept them throughout.
+
+1. The penalty weights (alpha_h, alpha_d) are tuned to give WiDeFus its best case **in its own world** (paper mode, no offsets, separate tuning seed 100), then frozen for every other condition. Chosen values: alpha_h = 0.005, alpha_d = 0.5.
+2. An extra "oracle" run lets the method pick its penalties in the physical world **using the truth**.
+3. K = 20 Hermite modes and sigma = 100 samples, as chosen by Devika's sweeps. A rescue sweep also tries 6 K values x 4 sigma values x 3 filter cutoffs.
+4. Three seeds per condition, each with a different randomised motion. The tuning seed is never used for evaluation.
+5. "Ceiling" means a plain least-squares Hermite projection with no thresholding. No penalty choice can beat it.
+6. No setting is changed after seeing a physical-world or real-data result.
+7. Every real-data test has a decision rule written down before the real files are opened.
+
+## 2. Code we added or changed
+
+| File | What it does |
+|---|---|
+| `core/simulator.py` | Devika's simulator plus three options whose defaults give her exact output: `dip_mode="coupled"` (interference paths that move with the person, as the paper defines DIP), `hp_amplitude` (human reflection strength, line of sight = 1.0) and `motion_jitter` (randomises each motion per seed). New outputs: `true_hp_path_delta` and `true_dip_path_delta`, the phase increment of the human or DIP path itself. That is the quantity WiDeFus claims to extract. |
+| `core/sparse_decomp.py` | WiDeFus Eq. 11 to 16: group soft-threshold on C_h, element-wise soft-threshold on C_d, proximal gradient (FISTA by default; `accelerated=False` runs the literal paper iteration and reaches the same objective), Eq. 15 mode selection, Eq. 16 Wiener filter. |
+| `core/dynamic_ratio.py` | Estimates moving/static strength from amplitude only, so per-packet phase offsets have no effect. Needs a still segment of the same link to tell r from 1/r. |
+| `core/operanet_loader.py` | Reads OPERAnet MATLAB v7.3 table files, including the text columns stored as MATLAB string objects. |
+
+## 3. Checks on our own tools (all passed)
+
+* FISTA and the literal paper iteration reach the same objective (equal to 8 digits).
+* The physical-world failure does not come from noise. Cosine stays around 0.05 at 20, 40 and 100 dB SNR, while the baseline goes from 0.84 to 1.00.
+* The first-order formula dtheta ~ Im(dH conj(Hs)) / |Hs|^2 matches the simulator: cosine 0.998, 0.978 and 0.848 at human/LoS 0.05, 0.2 and 0.5.
+* The ratio estimator is monotonic over 0.05 to 5.
+* Devika's original tests reproduce her numbers exactly with our simulator.
+
+## 4. Experiment 1: same pipeline, paper world vs physical world
+
+Cosine with the true human-path phase increment (1 = perfect, 0 = unrelated). No packet offsets, random DIP, 10 Hz low-pass, 3 seeds x 4 motions.
+
+| Condition | Cosine | Output size / true size |
+|---|---|---|
+| Paper world (phases add) | 0.986 | 0.99 |
+| Physical world (complex vectors add) | 0.048 | 0.01 |
+| Physical world, oracle penalties | about 0 (best -0.011) | |
+| Physical world, best of the rescue sweep | arm -0.005, walk 0.015, sit 0.121, fall 0.461 | |
+| Physical world, static-removed baseline | 0.827 | |
+
+With random per-packet phase offsets, everything is near 0 in both worlds. Differencing over time does not cancel the offsets.
+
+With coupled DIP in the paper world, the "human" output is 3.5 times the true size, because the interference ends up in the human part.
+
+## 5. Experiment 2: when does the assumption hold?
+
+| Human / static | 0.07 | 0.15 | 0.37 | 0.56 | 0.75 | 1.1 | 1.5 |
+|---|---|---|---|---|---|---|---|
+| WiDeFus cosine | 0.04 | 0.05 | 0.05 | 0.18 | 0.39 | 0.75 | 0.98 |
+| Static-removed baseline cosine | 0.33 | 0.83 | 1.00 | 1.00 | 1.00 | 1.00 | 1.00 |
+| Estimate from amplitude only | 0.11 | 0.19 | 0.42 | | 0.74 | 1.14 | 1.35 |
+
+WiDeFus works only once the person's reflection is stronger than the whole static channel. The baseline works from about 0.2. The estimator tracks the truth, so we can place real data on this curve (Experiment 4).
+
+## 6. Experiment 3: is the human/interference split physical?
+
+Paper world, interference that moves with the person.
+
+| alpha_h / alpha_d | 0.2 to 1.0 | 1.1 to 4.0 |
+|---|---|---|
+| Share sent to interference (C_d) | 0.00 | 1.00 |
+| Human output size / true human size | 3.3 to 3.5 | 0.00 |
+
+The split works like a switch: all of the signal goes to one side, and the penalty ratio decides which. Both C_h and C_d use the same Hermite dictionary. Any physical path, human or interference, moves all 30 subcarriers almost identically, so the group penalty sees the two the same way. C_d can only catch content that differs between subcarriers.
+
+## 7. Experiment 4 (real data): moving/static ratio
+
+OPERAnet, Intel 5300, all 9 tx-rx links. Every 2 s activity window is compared with the nearest still period ('noactivity') in the same recording.
+
+**Validation on mock files with known truth:**
+
+| True ratio | Raw estimate | Per-packet normalised estimate |
+|---|---|---|
+| 0.076 | 0.098 | 0.050 |
+| 0.227 | 0.263 | 0.140 |
+| 1.136 | 1.12 | 0.73 |
+
+The raw estimate is the main number. It reads slightly high, which is in the paper's favour. The normalised estimate is a lower bound.
+
+**Rule fixed before running:**
+* Raw median well below 0.5 in both rooms: the paper's assumption is violated on real data.
+* Raw median of 1 or more: the assumption holds, and we stop and rethink.
+* Anything in between: partial. Report per activity and per link.
+
+**Result:**
+
+| Room | Recording | Activity medians |
+|---|---|---|
+| 1 | exp002 | walk 0.35 |
+| 1 | exp003 | sit 0.085, stand 0.11 |
+| 2 | exp056 | walk 0.148, others 0.09 to 0.12, bodyrotate about 0 |
+
+The overall median is 0.109, and **0 of 1140 windows reach 1**. The noise floor (still vs still) reaches at most 0.184. All 9 links agree. The assumption is violated in both rooms.
+
+## 8. Experiment 5 test A (real data): do phase offsets cancel?
+
+WiDeFus (Eq. 7 and 8) assumes that per-packet offsets cancel when you take phase differences over time. On still periods we measure the spread of the packet-to-packet phase difference:
+* raw: one antenna, which is the signal WiDeFus feeds into its Hermite step
+* cleaned: the antenna-pair product H_rx1 conj(H_rx2), which removes any offset common to both antennas
+
+Rule fixed before running: the claim fails if the raw spread is above 1 rad while the cleaned spread is below 0.3 rad.
+
+| Room | Raw spread | Cleaned spread |
+|---|---|---|
+| 1 | 1.45 rad | 0.051 rad |
+| 2 | 2.54 rad | 0.029 rad |
+
+The claim fails on real Intel 5300 data.
+
+## 9. Corrections: errors we found in our own tests
+
+1. **The first amplitude estimator saturated.** sqrt(2) std/mean flattens out above a ratio of about 0.5, so a strong person would have read as weak. We replaced it with the percentile and still-segment estimator in `core/dynamic_ratio.py`, which we verified to be monotonic.
+2. **The "50/50 split" in an early Experiment 3 run came from a solver that had not converged.** The converged answer is all-or-nothing.
+3. **Motions were identical across seeds.** They are now randomised per seed (`motion_jitter=0.3`).
+4. **Experiment 5 test B was wrong in principle.** After antenna-pair cleaning and static removal, the person shows up as two equal terms rotating in opposite directions (+f and -f). That is a standing wave, not a rotation, so counting turns does not measure speed. Noise-free, it gave 6 turns where the truth was 38. With realistic noise, a still period scored higher than walking. It was replaced by B' (Section 10).
+5. **Experiment 5 test C measured the wrong quantity and cannot discriminate.** It used the phase instead of the phase difference that the Hermite step receives. Even with that fixed, it reads 21.7 % in the paper's own idealised world, under its 30 % threshold, so it cannot separate the two models. It is retired as a test. C' is reported as description only.
+6. **Our early mock data were too clean.** They had 1 % noise, one pure tone, co-located antennas and no slow changes, so they could not expose errors 4 and 5. Mocks for real-data tests now use 4 % noise, antenna spacing and an angle of arrival.
+
+`experiments/exp5_real_phase.py` still contains the code for B and C so the old numbers can be reproduced. They are not reported.
+
+## 10. Experiment 5b (real data): corrected follow-up
+
+| Check | Type | Rule fixed before running | Mock (4 % noise) |
+|---|---|---|---|
+| B': speed from the Doppler spectrum | sanity check | median walking speed 0.3 to 3 m/s over clear-motion windows | 1.0 m/s read as 0.99, 0.5 m/s as 0.50 |
+| C': share of motion power in the Hermite band, on the phase difference | description | none | walking 0 %, sitting 2 % |
+| D: slow-band rise, amplitude vs phase | description | both above 3x read as consistent with the body moving or blocking static paths | no blocking 1.7x / 1.2x, blocking 88x / 27x |
+
+A window counts as clear motion if its excess power is at least 3 times the still power, or above the 95th percentile of still-vs-still comparisons if that is higher. B' measures how fast the reflection path length changes. That is up to twice the walking speed, and lower when the person walks across the link.
+
+**Results** (pair tx1rx1-tx1rx2):
+* Still vs still: median 0.39, 95th percentile 3.27, so the clear-motion threshold is 3.27. Walking clears it in 144 of 166 windows (room 1) and 210 of 260 (room 2).
+* **B' passes, but only just.** Walking reads 0.37 m/s overall. Room 1 alone reads 0.23 m/s and would fail, room 2 reads 0.44 m/s. All activities give similar values (0.21 to 0.34 m/s), so slow content near the 2 Hz band floor probably dominates. In the paper we only claim "motion is clearly detectable after cleaning".
+* **C':** only 1 to 8 % of the motion power in the cleaned phase difference lies inside the Hermite band (0 to 4.5 Hz for a 2 s window), for every activity in both rooms.
+* **D:** walking raises the slow band of both amplitude (7.1x) and phase (11.1x). Room 1 gives 21x / 91x and room 2 gives 3.3x / 8.2x. Body rotation shows no rise (0.9x / 0.7x). This fits the body moving or blocking static paths, and it also fits genuinely slow path-length changes. This data cannot tell the two apart. Either way, slow changes push Experiment 4's ratio up, which is in the paper's favour, so the Experiment 4 conclusion holds.
+
+## 11. What the evidence supports
+
+Main claims:
+* **Experiment 4:** real moving/static ratios are around 0.1 to 0.35, and 0 of 1140 windows reach 1.
+* **Experiment 5 test A:** offsets do not cancel. The raw spread is 1.45 to 2.54 rad, against 0.03 to 0.05 rad after cleaning.
+
+Supporting results:
+* Experiments 1 to 3 (simulation) and C' (description).
+
+## 12. Limitations
+
+* One person ("One"), two rooms, one dataset, one hardware type (Intel 5300).
+* The simulator has a single antenna, a path model and four motion families.
+* Slow changes during motion (D) are outside our static plus moving-path model.
+* B' is only marginal.
+* The ratio estimator reads 20 to 50 % high at very small ratios (in the paper's favour) and about 25 % low above 2.
+* WiDeFus does not report sigma, N_K or lambda. We used Devika's K and sigma, and penalties tuned in the paper's favour. We plan to ask the authors for their values.

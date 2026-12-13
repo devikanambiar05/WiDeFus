@@ -1,0 +1,5 @@
+# OPERAnet recordings are several GB each. Keep them local.
+data/*
+!data/README.md
+.venv/
+__pycache__/

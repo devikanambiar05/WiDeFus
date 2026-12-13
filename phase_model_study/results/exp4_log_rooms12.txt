@@ -1,0 +1,67 @@
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp002.mat
+  loaded tx1rx1 (1/3)
+  loaded tx1rx2 (2/3)
+  loaded tx1rx3 (3/3)
+  rows: 312340, links: ['tx1rx1', 'tx1rx2', 'tx1rx3'], subcarriers: 30
+  activity labels: {'noactivity': 27433, 'walk': 284907}
+  exp_no: first='exp_002' last='exp_002' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:07:11.405' last='15:10:31.294' unique=30390
+  sampling rate: 1570.5 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 21 total, 9 usable still periods, 10 usable activity periods
+  analysed windows: 166; noise-floor checks: 3
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp003.mat
+  loaded tx1rx1 (1/3)
+  loaded tx1rx2 (2/3)
+  loaded tx1rx3 (3/3)
+  rows: 628887, links: ['tx1rx1', 'tx1rx2', 'tx1rx3'], subcarriers: 30
+  activity labels: {'noactivity': 248254, 'sit': 190426, 'stand': 190207}
+  exp_no: first='exp_003' last='exp_003' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:13:37.026' last='15:20:18.147' unique=30613
+  sampling rate: 1575.6 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 81 total, 41 usable still periods, 40 usable activity periods
+  analysed windows: 182; noise-floor checks: 41
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp056.mat
+  loaded tx1rx1 (1/3)
+  loaded tx1rx2 (2/3)
+  loaded tx1rx3 (3/3)
+  rows: 2183188, links: ['tx1rx1', 'tx1rx2', 'tx1rx3'], subcarriers: 30
+  activity labels: {'noactivity': 729727, 'walk': 435366, 'sit': 175158, 'stand': 171268, 'liedown': 128099, 'standfromlie': 127759, 'bodyrotate': 415811}
+  exp_no: first='exp_056' last='exp_056' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='10:46:25.460' last='11:10:00.643' unique=30704
+  sampling rate: 1544.8 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 205 total, 86 usable still periods, 102 usable activity periods
+  analysed windows: 792; noise-floor checks: 61
+
+=== moving/static ratio on REAL data (median [IQR]); fraction of windows >= 1 ===
+    (WiDeFus' assumption needs ~1 or more; our simulation fails it below ~0.5)
+    raw = main estimate (validated on mock data, reads slightly HIGH = in the paper's favour)
+    normalised = lower bound (removes gain-control jumps, but also reads ~35-50% low)
+file / activity                                 n               raw ratio   >=1              normalised   >=1
+wificsi1_exp002.mat / walk                    166     0.348 [0.199,0.414]  0.00     0.315 [0.184,0.372]  0.00
+wificsi1_exp003.mat / sit                      90     0.083 [0.019,0.126]  0.00     0.062 [0.016,0.093]  0.00
+wificsi1_exp003.mat / stand                    92     0.108 [0.053,0.147]  0.00     0.087 [0.034,0.121]  0.00
+wificsi1_exp056.mat / bodyrotate              228     0.000 [0.000,0.039]  0.00     0.000 [0.000,0.031]  0.00
+wificsi1_exp056.mat / liedown                  68     0.100 [0.066,0.129]  0.00     0.065 [0.042,0.111]  0.00
+wificsi1_exp056.mat / sit                      85     0.124 [0.071,0.153]  0.00     0.101 [0.026,0.125]  0.00
+wificsi1_exp056.mat / stand                    82     0.100 [0.044,0.152]  0.00     0.098 [0.031,0.121]  0.00
+wificsi1_exp056.mat / standfromlie             69     0.089 [0.049,0.117]  0.00     0.058 [0.028,0.080]  0.00
+wificsi1_exp056.mat / walk                    260     0.148 [0.095,0.245]  0.00     0.134 [0.095,0.225]  0.00
+ALL / all activities                         1140     0.109 [0.017,0.173]  0.00     0.087 [0.015,0.147]  0.00
+
+noise floor (still vs still): median 0.000, max 0.184  (activity ratios should sit clearly above this)
+
+per tx-rx link (median raw ratio over all windows):
+  tx1rx1=0.109  tx1rx2=0.103  tx1rx3=0.110
+wrote figures/exp4_real_ratio.png

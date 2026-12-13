@@ -1,0 +1,42 @@
+=== still-vs-still check (how big the 'motion' ratio gets with nobody moving) ===
+n=105  median 0.39  95th percentile 3.27  -> clear-motion threshold = 3.27
+
+=== B'. speed from the Doppler spectrum (clear-motion windows only) ===
+room / activity            windows  clear  median speed               IQR
+room 1 / sit                    90     37      0.21 m/s      [0.16, 0.24]
+room 1 / stand                  92     50      0.21 m/s      [0.16, 0.28]
+room 1 / walk                  166    144      0.23 m/s      [0.18, 0.29]
+room 2 / bodyrotate            228     13      0.31 m/s      [0.26, 0.34]
+room 2 / liedown                68     40      0.33 m/s      [0.28, 0.42]
+room 2 / sit                    85     56      0.31 m/s      [0.26, 0.84]
+room 2 / stand                  82     39      0.31 m/s      [0.24, 0.39]
+room 2 / standfromlie           69     38      0.34 m/s      [0.29, 0.42]
+room 2 / walk                  260    210      0.44 m/s      [0.37, 0.57]
+walking overall: 0.37 m/s from 354 clear windows -> PLAUSIBLE (B' passes)
+
+=== C'. descriptive: share of motion-induced power inside the low-order Hermite band ===
+(band 0-4.5 Hz; phase difference = what the Hermite step receives; phase = Experiment 5's original, wrong-domain number)
+room / activity             phase difference   phase (orig.)
+room 1 / sit                              6%             91%
+room 1 / stand                            6%             90%
+room 1 / walk                             6%             94%
+room 2 / bodyrotate                       5%             95%
+room 2 / liedown                          7%             95%
+room 2 / sit                              7%             94%
+room 2 / stand                            6%             88%
+room 2 / standfromlie                     8%             94%
+room 2 / walk                             1%             59%
+
+=== D. descriptive: does walking also change the SLOW band of the amplitude? ===
+(power ratio walking / still in 0.5 Hz .. band edge; ~1 = no slow change)
+room / activity             amplitude    phase
+room 1 / sit                     2.4x     3.0x
+room 1 / stand                   3.6x     4.2x
+room 1 / walk                   21.3x    90.8x
+room 2 / bodyrotate              0.9x     0.7x
+room 2 / liedown                 4.6x     1.8x
+room 2 / sit                     6.2x    10.7x
+room 2 / stand                   4.2x     1.2x
+room 2 / standfromlie            2.4x     1.3x
+room 2 / walk                    3.3x     8.2x
+walking overall: amplitude 7.1x, phase 11.1x -> both rise strongly -> consistent with the person moving/blocking the 'static' paths

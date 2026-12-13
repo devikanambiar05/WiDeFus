@@ -1,0 +1,85 @@
+# phase_model_study
+
+Tests of the physical assumptions behind WiDeFus (Chen, Li, Meng, Xiao, IEEE TCCN vol. 12, 2026), on simulated and real WiFi CSI.
+
+Everything in this folder was added by Kartikey. Nothing outside it was changed. Devika's code at the repo root (`sim/`, `decomp/`, `preprocessing/`, `experiments/`, `notes.md`) is untouched. The few of her files we needed were copied into `core/`, and the header of each copy says where it came from.
+
+## What we found, in short
+
+1. **The phase model in WiDeFus is wrong for a real receiver.** The paper treats the measured phase as a sum of path phases (Eq. 7). A receiver measures the phase of a sum of complex path vectors, and those are different things. When the static channel is stronger than the person, the measured phase difference is roughly the moving part projected onto the static vector, Im(dH conj(Hs)) / |Hs|^2, not the human path's own phase.
+2. **In simulation, the WiDeFus pipeline recovers the human-path phase only in the paper's own world.** Cosine with the truth is 0.986 there and 0.048 for a physical receiver. A simple static-removal baseline gets 0.827 on the same data.
+3. **The method needs the person's reflection to be stronger than the whole static channel** (ratio above about 1). On real OPERAnet data the ratio is around 0.1 (median 0.109). **0 of 1140 windows** reach 1.
+4. **Per-packet phase offsets do not cancel when you difference over time**, which the paper assumes. On real still periods, the raw single-antenna phase difference spreads by 1.45 to 2.54 rad. After antenna-pair cleaning it spreads by 0.03 to 0.05 rad.
+5. **The human/interference split in Eq. 11 is set by the penalty ratio, not by physics.** At convergence, all of the signal goes to one side or the other.
+
+Details, numbers, fairness rules and the mistakes we caught in our own tests are in [FINDINGS.md](FINDINGS.md).
+
+## Folder layout
+
+```
+phase_model_study/
+  README.md              this file
+  FINDINGS.md            full results log, corrections and limitations
+  requirements.txt
+  run_sim.sh             simulation experiments (Exp 1-3 and the theory check)
+  run_real.sh            real-data experiments (Exp 4, 5, 5b) on OPERAnet files
+  sync_and_push.sh       pull first, check nothing outside this folder changed, then push
+  core/                  shared code
+    simulator.py         Devika's simulator, extended (defaults give her exact output)
+    hermite_basis.py     copy of decomp/hermite_basis.py (unchanged)
+    preprocessing.py     copy of preprocessing/preprocessing.py (unchanged)
+    sparse_decomp.py     WiDeFus Eq. 11-16 (proximal gradient, mode selection, Wiener)
+    dynamic_ratio.py     amplitude-only moving/static ratio estimator
+    operanet_loader.py   reads OPERAnet MATLAB v7.3 files without MATLAB
+  experiments/           one script per experiment, each writes to results/ and figures/
+  tools/
+    make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
+    fetch_operanet.py      downloads single OPERAnet recordings from figshare
+  docs/
+    COMPARISON_PLAN.md   plan for the Hermite vs Fourier vs wavelet comparison (Devika)
+    GIT_WORKFLOW.md      how we push without clashing
+  data/                  OPERAnet .mat files go here (not committed, too large)
+  results/               CSV and text outputs
+  figures/               PNG outputs
+```
+
+## Setup (WSL / Linux)
+
+Run every command from inside this folder.
+
+```bash
+cd phase_model_study
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Running
+
+Simulation (about 1 to 2 minutes, no data needed):
+
+```bash
+bash run_sim.sh
+```
+
+Real data. First get the recordings (see `data/README.md`), then:
+
+```bash
+bash run_real.sh data/wificsi1_exp002.mat data/wificsi1_exp003.mat data/wificsi1_exp056.mat
+```
+
+Single experiments can be run on their own, for example `python -m experiments.exp4_real_ratio data/wificsi1_exp002.mat`. Each script's docstring lists its options and outputs.
+
+| Script | Question | Data |
+|---|---|---|
+| `experiments/check_theory.py` | Does the first-order phase formula match the simulator? Is the ratio estimator monotonic? | sim |
+| `experiments/exp1_paper_vs_physical.py` | Does the WiDeFus pipeline recover the human-path phase in the paper's world and in a physical receiver? | sim |
+| `experiments/exp2_amplitude_ratio.py` | At what moving/static ratio does the pipeline start to work? | sim |
+| `experiments/exp3_penalty_split.py` | Is the human/interference split physical or set by the penalties? | sim |
+| `experiments/exp4_real_ratio.py` | What is the moving/static ratio in real rooms? | OPERAnet |
+| `experiments/exp5_real_phase.py` | Do per-packet phase offsets cancel over time? (test A only) | OPERAnet |
+| `experiments/exp5b_diagnostics.py` | Doppler speed check, Hermite-band share, slow-band rise | OPERAnet |
+
+## Data
+
+OPERAnet (Bocus et al., Scientific Data 2022), public under CC0 on figshare (collection 5551209). Intel 5300, 3 x 3 antennas, 30 subcarriers, about 1550 packets per second, 5.745 GHz. We used one person in two rooms: exp002 and exp003 (room 1), exp056 (room 2).

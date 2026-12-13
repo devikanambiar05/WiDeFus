@@ -1,0 +1,80 @@
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp002.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 312340, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 27433, 'walk': 284907}
+  exp_no: first='exp_002' last='exp_002' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:07:11.405' last='15:10:31.294' unique=30390
+  sampling rate: 1570.5 packets/s (from clock-time timestamps)
+  activity windows: 166; still-vs-still checks: 3
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp003.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 628887, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 248254, 'sit': 190426, 'stand': 190207}
+  exp_no: first='exp_003' last='exp_003' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:13:37.026' last='15:20:18.147' unique=30613
+  sampling rate: 1575.6 packets/s (from clock-time timestamps)
+  activity windows: 182; still-vs-still checks: 41
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp056.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2183188, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 729727, 'walk': 435366, 'sit': 175158, 'stand': 171268, 'liedown': 128099, 'standfromlie': 127759, 'bodyrotate': 415811}
+  exp_no: first='exp_056' last='exp_056' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='10:46:25.460' last='11:10:00.643' unique=30704
+  sampling rate: 1544.8 packets/s (from clock-time timestamps)
+  activity windows: 792; still-vs-still checks: 61
+
+=== still-vs-still check (how big the 'motion' ratio gets with nobody moving) ===
+n=105  median 0.39  95th percentile 3.27  -> clear-motion threshold = 3.27
+
+=== B'. speed from the Doppler spectrum (clear-motion windows only) ===
+room / activity            windows  clear  median speed               IQR
+room 1 / sit                    90     37      0.21 m/s      [0.16, 0.24]
+room 1 / stand                  92     50      0.21 m/s      [0.16, 0.28]
+room 1 / walk                  166    144      0.23 m/s      [0.18, 0.29]
+room 2 / bodyrotate            228     13      0.31 m/s      [0.26, 0.34]
+room 2 / liedown                68     40      0.33 m/s      [0.28, 0.42]
+room 2 / sit                    85     56      0.31 m/s      [0.26, 0.84]
+room 2 / stand                  82     39      0.31 m/s      [0.24, 0.39]
+room 2 / standfromlie           69     38      0.34 m/s      [0.29, 0.42]
+room 2 / walk                  260    210      0.44 m/s      [0.37, 0.57]
+walking overall: 0.37 m/s from 354 clear windows -> PLAUSIBLE (B' passes)
+
+=== C'. descriptive: share of motion-induced power inside the low-order Hermite band ===
+(band 0-4.5 Hz; phase difference = what the Hermite step receives; phase = Experiment 5's original, wrong-domain number)
+room / activity             phase difference   phase (orig.)
+room 1 / sit                              6%             91%
+room 1 / stand                            6%             90%
+room 1 / walk                             6%             94%
+room 2 / bodyrotate                       5%             95%
+room 2 / liedown                          7%             95%
+room 2 / sit                              7%             94%
+room 2 / stand                            6%             88%
+room 2 / standfromlie                     8%             94%
+room 2 / walk                             1%             59%
+
+=== D. descriptive: does walking also change the SLOW band of the amplitude? ===
+(power ratio walking / still in 0.5 Hz .. band edge; ~1 = no slow change)
+room / activity             amplitude    phase
+room 1 / sit                     2.4x     3.0x
+room 1 / stand                   3.6x     4.2x
+room 1 / walk                   21.3x    90.8x
+room 2 / bodyrotate              0.9x     0.7x
+room 2 / liedown                 4.6x     1.8x
+room 2 / sit                     6.2x    10.7x
+room 2 / stand                   4.2x     1.2x
+room 2 / standfromlie            2.4x     1.3x
+room 2 / walk                    3.3x     8.2x
+walking overall: amplitude 7.1x, phase 11.1x -> both rise strongly -> consistent with the person moving/blocking the 'static' paths
+wrote figures/exp5b_diagnostics.png

@@ -1,0 +1,20 @@
+=== moving/static ratio on REAL data (median [IQR]); fraction of windows >= 1 ===
+    (WiDeFus' assumption needs ~1 or more; our simulation fails it below ~0.5)
+    raw = main estimate (validated on mock data, reads slightly HIGH = in the paper's favour)
+    normalised = lower bound (removes gain-control jumps, but also reads ~35-50% low)
+file / activity                                 n               raw ratio   >=1              normalised   >=1
+wificsi1_exp002.mat / walk                    166     0.348 [0.199,0.414]  0.00     0.315 [0.184,0.372]  0.00
+wificsi1_exp003.mat / sit                      90     0.083 [0.019,0.126]  0.00     0.062 [0.016,0.093]  0.00
+wificsi1_exp003.mat / stand                    92     0.108 [0.053,0.147]  0.00     0.087 [0.034,0.121]  0.00
+wificsi1_exp056.mat / bodyrotate              228     0.000 [0.000,0.039]  0.00     0.000 [0.000,0.031]  0.00
+wificsi1_exp056.mat / liedown                  68     0.100 [0.066,0.129]  0.00     0.065 [0.042,0.111]  0.00
+wificsi1_exp056.mat / sit                      85     0.124 [0.071,0.153]  0.00     0.101 [0.026,0.125]  0.00
+wificsi1_exp056.mat / stand                    82     0.100 [0.044,0.152]  0.00     0.098 [0.031,0.121]  0.00
+wificsi1_exp056.mat / standfromlie             69     0.089 [0.049,0.117]  0.00     0.058 [0.028,0.080]  0.00
+wificsi1_exp056.mat / walk                    260     0.148 [0.095,0.245]  0.00     0.134 [0.095,0.225]  0.00
+ALL / all activities                         1140     0.109 [0.017,0.173]  0.00     0.087 [0.015,0.147]  0.00
+
+noise floor (still vs still): median 0.000, max 0.184  (activity ratios should sit clearly above this)
+
+per tx-rx link (median raw ratio over all windows):
+  tx1rx1=0.109  tx1rx2=0.103  tx1rx3=0.110

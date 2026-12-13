@@ -1,0 +1,58 @@
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp002.mat
+  loaded tx1rx1 (1/9)
+  loaded tx1rx2 (2/9)
+  loaded tx1rx3 (3/9)
+  loaded tx2rx1 (4/9)
+  loaded tx2rx2 (5/9)
+  loaded tx2rx3 (6/9)
+  loaded tx3rx1 (7/9)
+  loaded tx3rx2 (8/9)
+  loaded tx3rx3 (9/9)
+  rows: 312340, links: ['tx1rx1', 'tx1rx2', 'tx1rx3', 'tx2rx1', 'tx2rx2', 'tx2rx3', 'tx3rx1', 'tx3rx2', 'tx3rx3'], subcarriers: 30
+  activity labels: {'noactivity': 27433, 'walk': 284907}
+  exp_no: first='exp_002' last='exp_002' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:07:11.405' last='15:10:31.294' unique=30390
+  sampling rate: 1570.5 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 21 total, 9 usable still periods, 10 usable activity periods
+  analysed windows: 166; noise-floor checks: 3
+
+=== /home/kartikey/research/data/operanet/wificsi1_exp003.mat
+  loaded tx1rx1 (1/9)
+  loaded tx1rx2 (2/9)
+  loaded tx1rx3 (3/9)
+  loaded tx2rx1 (4/9)
+  loaded tx2rx2 (5/9)
+  loaded tx2rx3 (6/9)
+  loaded tx3rx1 (7/9)
+  loaded tx3rx2 (8/9)
+  loaded tx3rx3 (9/9)
+  rows: 628887, links: ['tx1rx1', 'tx1rx2', 'tx1rx3', 'tx2rx1', 'tx2rx2', 'tx2rx3', 'tx3rx1', 'tx3rx2', 'tx3rx3'], subcarriers: 30
+  activity labels: {'noactivity': 248254, 'sit': 190426, 'stand': 190207}
+  exp_no: first='exp_003' last='exp_003' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:13:37.026' last='15:20:18.147' unique=30613
+  sampling rate: 1575.6 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 81 total, 41 usable still periods, 40 usable activity periods
+  analysed windows: 182; noise-floor checks: 41
+
+=== moving/static ratio on REAL data (median [IQR]); fraction of windows >= 1 ===
+    (WiDeFus' assumption needs ~1 or more; our simulation fails it below ~0.5)
+    raw = main estimate (validated on mock data, reads slightly HIGH = in the paper's favour)
+    normalised = lower bound (removes gain-control jumps, but also reads ~35-50% low)
+file / activity                                 n               raw ratio   >=1              normalised   >=1
+wificsi1_exp002.mat / walk                    166     0.354 [0.206,0.424]  0.00     0.319 [0.193,0.375]  0.00
+wificsi1_exp003.mat / sit                      90     0.085 [0.015,0.127]  0.00     0.066 [0.015,0.098]  0.00
+wificsi1_exp003.mat / stand                    92     0.112 [0.056,0.150]  0.00     0.089 [0.038,0.125]  0.00
+ALL / all activities                          348     0.151 [0.077,0.348]  0.00     0.125 [0.053,0.307]  0.00
+
+noise floor (still vs still): median 0.000, max 0.104  (activity ratios should sit clearly above this)
+
+per tx-rx link (median raw ratio over all windows):
+  tx1rx1=0.145  tx1rx2=0.165  tx1rx3=0.120  tx2rx1=0.163  tx2rx2=0.177  tx2rx3=0.123  tx3rx1=0.155  tx3rx2=0.165  tx3rx3=0.114
+wrote figures/exp4_real_ratio.png
