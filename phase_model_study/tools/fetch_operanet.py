@@ -6,6 +6,12 @@ requests (remotezip), so only the requested recordings are transferred. Python's
 checks each file's CRC while extracting, so a cut-off download raises an error instead of
 leaving a silently broken file.
 
+We use figshare's official API download host. It redirects to a signed storage link that is
+valid for only about 10 seconds, so every range request goes through the figshare address again
+and gets a fresh link (requests keeps the Range header across the redirect). A 1-byte request
+gives the archive size, so remotezip never sends the suffix-range or HEAD requests that signed
+links refuse. A long download is one streamed request, so the short expiry does not cut it off.
+
 Turn any VPN off first. Figshare answered 403 through a VPN.
 
 Run from phase_model_study/:
@@ -16,11 +22,35 @@ Run from phase_model_study/:
 
 import argparse
 import shutil
+import sys
 from pathlib import Path
 
-from remotezip import RemoteZip
+import requests
+from remotezip import RemoteFetcher, RemoteZip
 
-URL = "https://figshare.com/ndownloader/files/30689729"
+URL = "https://ndownloader.figshare.com/files/30689729"   # figshare's official API download host
+
+
+def archive_size():
+    """1-byte range request through figshare's redirect. Returns the archive size in bytes."""
+    r = requests.get(URL, headers={"Range": "bytes=0-0"}, stream=True, allow_redirects=True, timeout=60)
+    cr = r.headers.get("Content-Range", "")
+    r.close()
+    if r.status_code != 206 or "/" not in cr:
+        sys.exit(f"Range request refused: HTTP {r.status_code}, host {requests.utils.urlparse(r.url).netloc}, "
+                 f"Content-Range '{cr}'.")
+    return int(cr.split("/")[1])
+
+
+def open_archive():
+    size = archive_size()
+
+    class SizedFetcher(RemoteFetcher):
+        def get_file_size(self):
+            return size
+
+    # Every range request goes through URL again, so each one gets a fresh signed storage link.
+    return RemoteZip(URL, fetcher=SizedFetcher, support_suffix_range=False)
 
 
 def main():
@@ -30,19 +60,21 @@ def main():
     ap.add_argument("--out", default="data")
     args = ap.parse_args()
 
+    if args.list or not args.exps:
+        with open_archive() as z:
+            infos = sorted((i for i in z.infolist() if i.filename.endswith(".mat")),
+                           key=lambda i: i.filename)
+            for i in infos:
+                print(f"{i.filename:50s} {i.file_size / 1e9:6.2f} GB")
+            print(f"{len(infos)} recordings, {sum(i.file_size for i in infos) / 1e9:.1f} GB in total")
+        return
+
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-
-    with RemoteZip(URL) as z:
-        infos = [i for i in z.infolist() if i.filename.endswith(".mat")]
-        if args.list or not args.exps:
-            for i in sorted(infos, key=lambda i: i.filename):
-                print(f"{i.filename:50s} {i.file_size / 1e9:6.2f} GB")
-            return
-
-        for n in args.exps:
+    for n in args.exps:
+        with open_archive() as z:
             tag = f"_exp{n:03d}.mat"
-            match = [i for i in infos if i.filename.endswith(tag)]
+            match = [i for i in z.infolist() if i.filename.endswith(tag)]
             if not match:
                 print(f"exp{n:03d}: not in the archive (use --list)")
                 continue
@@ -52,11 +84,11 @@ def main():
                 print(f"{dest}: already complete, skipping")
                 continue
             part = dest.with_suffix(".mat.part")
-            print(f"{info.filename}: {info.file_size / 1e9:.2f} GB -> {dest}")
+            print(f"{info.filename}: {info.file_size / 1e9:.2f} GB -> {dest}", flush=True)
             with z.open(info) as src, open(part, "wb") as dst:
                 shutil.copyfileobj(src, dst, length=16 * 1024 * 1024)
             part.rename(dest)
-            print(f"{dest}: done, CRC ok")
+            print(f"{dest}: done, CRC ok", flush=True)
 
 
 if __name__ == "__main__":
