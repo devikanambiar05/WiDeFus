@@ -30,7 +30,8 @@ Held-out data stays out: do not pass person Five (exp033, exp061) or Seven (exp0
 Run from phase_model_study/:
     python -m experiments.noise_profile data/wificsi1_exp001.mat data/wificsi1_exp019.mat \\
         data/wificsi1_exp055.mat data/wificsi1_exp018.mat ...
-Outputs: results/noise_profile.json, results/noise_profile_windows.csv
+Outputs: results/noise_profile.json, results/noise_profile_windows.csv,
+         results/noise_profile_ratio_windows.csv
 """
 
 import argparse
@@ -49,6 +50,8 @@ BLOCK_S = 0.25        # block length for the slow-drift measures
 JUMP_SIDE_S = 0.1     # median level over this long before and after a candidate step
 BURST_Z = 6.0
 GAP_S = 0.010
+# Empty-room recordings have no room column. Rooms from the OPERAnet paper (exp001-054 room 1, exp055-061 room 2).
+BACKGROUND_ROOM = {"wificsi1_exp001.mat": "1", "wificsi1_exp019.mat": "1", "wificsi1_exp055.mat": "2"}
 
 
 def circ_std(x, axis=0):
@@ -132,7 +135,7 @@ def analyse(path, pair):
     runs = label_runs(d["activity"])
     win, trim = int(WIN_S * fs), int(TRIM_S * fs)
     person = d["person_id"][0] if d["person_id"] is not None else "none (empty room)"
-    room = d["room_no"][0] if d["room_no"] is not None else ""
+    room = d["room_no"][0] if d["room_no"] is not None else BACKGROUND_ROOM.get(Path(path).name, "")
     print(f"  {fs:.0f} packets/s ({how}), person {person}, room {room or '?'}", flush=True)
 
     rows, bursts, jumps, still_s = [], [], [], 0.0
@@ -213,6 +216,12 @@ def main():
 
     still_min = max(still_total / 60, 1e-9)
     amp_white = [x["amp_white_rel"] for x in all_rows]
+    empty = [x for x in all_rows if x["person"].startswith("none")]
+    still_person = [x for x in all_rows if not x["person"].startswith("none")]
+
+    def group(rows):
+        return {k: spread([x[k] for x in rows]) for k in
+                ("amp_white_rel", "phase_white_rad", "amp_drift_rel", "phase_drift_rad")}
     profile = dict(
         source=dict(files=[Path(f).name for f in args.files], antenna_pair=args.pair,
                     still_minutes=round(still_total / 60, 1), windows=len(all_rows),
@@ -228,18 +237,31 @@ def main():
         bursts=dict(per_min=len(all_bursts) / still_min,
                     length_ms=spread([b[0] for b in all_bursts]),
                     size_rel=spread([b[1] for b in all_bursts])),
+        by_condition=dict(
+            empty_room=group(empty),
+            person_still=group(still_person),
+            note="empty room = receiver noise only; person still = adds breathing and small "
+                 "body movements. A simulator should use empty_room as its noise floor and "
+                 "person_still for the extra slow wander while the person is not moving."),
         packet_timing={k: v["timing"] for k, v in per_file.items()},
         per_file=per_file,
     )
     if ratios:
         acts = sorted({r["activity"] for r in ratios})
+        rr = np.array([r["r_raw"] for r in ratios])
         profile["moving_static_ratio"] = dict(
-            all=spread([r["r_raw"] for r in ratios]),
+            all=spread(rr), max=float(rr.max()), share_at_least_1=float((rr >= 1).mean()),
+            windows_at_least_1=int((rr >= 1).sum()),
             by_activity={a: spread([r["r_raw"] for r in ratios if r["activity"] == a]) for a in acts},
             note="Exp 4 raw estimator, 2 s windows vs nearest still period")
 
     with open("results/noise_profile.json", "w") as fh:
         json.dump(profile, fh, indent=2)
+    if ratios:
+        with open("results/noise_profile_ratio_windows.csv", "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=list(ratios[0].keys()))
+            w.writeheader()
+            w.writerows(ratios)
     if all_rows:
         with open("results/noise_profile_windows.csv", "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=list(all_rows[0].keys()))
@@ -256,13 +278,20 @@ def main():
                     ("conj phase slow drift (rad)", p["slow_drift"]["conj_phase_rad"])]:
         if s.get("n"):
             print(f"  {name:30s} median {s['median']:.4g}  (p10 {s['p10']:.4g}, p90 {s['p90']:.4g})")
+    for cond in ("empty_room", "person_still"):
+        g = p["by_condition"][cond]
+        if g["amp_white_rel"].get("n"):
+            print(f"  [{cond}] amp white {g['amp_white_rel']['median']:.4g}, conj phase white "
+                  f"{g['phase_white_rad']['median']:.4g} rad, amp drift {g['amp_drift_rel']['median']:.4g}, "
+                  f"conj phase drift {g['phase_drift_rad']['median']:.4g} rad")
     print(f"  gain jumps: {p['gain_jumps']['per_min']:.2f} per min, size {p['gain_jumps']['size_db']}")
     print(f"  bursts: {p['bursts']['per_min']:.2f} per min, length ms {p['bursts']['length_ms']}")
     if ratios:
         s = p["moving_static_ratio"]["all"]
         print(f"  moving/static ratio: median {s['median']:.3f} (p10 {s['p10']:.3f}, p90 {s['p90']:.3f}), "
-              f"n={s['n']}")
-    print("written: results/noise_profile.json, results/noise_profile_windows.csv")
+              f"n={s['n']}, max {p['moving_static_ratio']['max']:.3f}, "
+              f"windows >= 1: {p['moving_static_ratio']['windows_at_least_1']}")
+    print("written: results/noise_profile.json, results/noise_profile_windows.csv, results/noise_profile_ratio_windows.csv")
 
 
 if __name__ == "__main__":

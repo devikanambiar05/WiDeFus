@@ -1,15 +1,15 @@
 
 === data/wificsi1_exp001.mat
-  1600 packets/s (default (timestamps not parseable)), person none (empty room), room ?
-  still time used: 390 s, windows: 194, bursts: 43, gain jumps: 0
+  1599 packets/s (from clock-time timestamps), person none (empty room), room 1
+  still time used: 390 s, windows: 195, bursts: 43, gain jumps: 0
 
 === data/wificsi1_exp019.mat
-  1600 packets/s (default (timestamps not parseable)), person none (empty room), room ?
-  still time used: 321 s, windows: 160, bursts: 0, gain jumps: 22
+  1579 packets/s (from clock-time timestamps), person none (empty room), room 1
+  still time used: 325 s, windows: 162, bursts: 0, gain jumps: 23
 
 === data/wificsi1_exp055.mat
-  1600 packets/s (default (timestamps not parseable)), person none (empty room), room ?
-  still time used: 368 s, windows: 183, bursts: 40, gain jumps: 24
+  1541 packets/s (from clock-time timestamps), person none (empty room), room 2
+  still time used: 382 s, windows: 191, bursts: 41, gain jumps: 25
 
 === data/wificsi1_exp018.mat
   1575 packets/s (from clock-time timestamps), person Three, room 1
@@ -174,13 +174,15 @@
   analysed windows: 813; noise-floor checks: 64
 
 ==== noise profile (still periods) ====
-still time: 62.4 min, windows: 1673
-  amp white noise (rel)          median 0.04231  (p10 0.02312, p90 0.06786)
-  SNR (dB)                       median 27.47  (p10 23.37, p90 32.72)
+still time: 62.7 min, windows: 1684
+  amp white noise (rel)          median 0.04216  (p10 0.02306, p90 0.06785)
+  SNR (dB)                       median 27.5  (p10 23.37, p90 32.74)
   conj phase white noise (rad)   median 0.03363  (p10 0.02166, p90 0.06116)
-  amp slow drift (rel)           median 0.02138  (p10 0.00168, p90 0.06585)
-  conj phase slow drift (rad)    median 0.02605  (p10 0.002389, p90 0.08795)
-  gain jumps: 10.21 per min, size {'n': 637, 'median': 1.1946048736572266, 'p10': 1.0332901000976562, 'p90': 1.3693275451660156}
-  bursts: 13.59 per min, length ms {'n': 848, 'median': 0.6470323516173335, 'p10': 0.6451322566129238, 'p90': 0.6552327616380499}
-  moving/static ratio: median 0.158 (p10 0.000, p90 0.456), n=6943
-written: results/noise_profile.json, results/noise_profile_windows.csv
+  amp slow drift (rel)           median 0.02117  (p10 0.001687, p90 0.06568)
+  conj phase slow drift (rad)    median 0.02597  (p10 0.002387, p90 0.08754)
+  [empty_room] amp white 0.02528, conj phase white 0.03283 rad, amp drift 0.002045, conj phase drift 0.002807 rad
+  [person_still] amp white 0.04747, conj phase white 0.04033 rad, amp drift 0.03401, conj phase drift 0.04082 rad
+  gain jumps: 10.19 per min, size {'n': 639, 'median': 1.1947402954101562, 'p10': 1.0333229064941407, 'p90': 1.3681808471679688}
+  bursts: 13.54 per min, length ms {'n': 849, 'median': 0.6470323516173335, 'p10': 0.6451322566129238, 'p90': 0.6552327616380499}
+  moving/static ratio: median 0.158 (p10 0.000, p90 0.456), n=6943, max 1.610, windows >= 1: 12
+written: results/noise_profile.json, results/noise_profile_windows.csv, results/noise_profile_ratio_windows.csv

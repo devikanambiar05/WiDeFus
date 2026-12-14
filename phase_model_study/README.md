@@ -32,6 +32,12 @@ phase_model_study/
     dynamic_ratio.py     amplitude-only moving/static ratio estimator
     operanet_loader.py   reads OPERAnet MATLAB v7.3 files without MATLAB
   experiments/           one script per experiment, each writes to results/ and figures/
+    noise_profile.py     real noise numbers for Devika's simulator v2 (K3)
+  benchmark/             method benchmark tools (Contract v1)
+    metrics.py           nmse, inband_nmse, corr, snr_gain_db, bandlimit (K1)
+    runner.py            pipeline -> method -> scores -> results.csv (K2)
+    reference.py         test stand-ins only (identity, bandpass, conj pipeline)
+  tests/                 python -m pytest -q tests
   tools/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
     fetch_operanet.py      downloads single OPERAnet recordings from figshare

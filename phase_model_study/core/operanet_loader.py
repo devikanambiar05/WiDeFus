@@ -25,6 +25,7 @@ import numpy as np
 KNOWN_ACTIVITIES = {"background", "walk", "sit", "stand", "liedown", "standfromlie",
                     "standff", "bodyrotate", "noactivity"}
 _CSI_RE = re.compile(r"^(tx\d)(rx\d)_sub(\d+)$")
+_TIME_RE = re.compile(r"^\s*\d{1,2}:\d{2}:\d{2}")
 
 
 # ----------------------------------------------------------------------------- helpers
@@ -98,12 +99,17 @@ def _decode_text_columns(h, mcos, names, data_cells, n_rows):
             if arr is not None and len(arr) == n_rows:
                 decoded[k] = arr
 
+    def is_time(v):
+        return v is not None and bool(_TIME_RE.match(str(v[0])))
+
     def plausible(res):
         act = res.get("activity")
-        if act is None or not set(Counter(act[:200000])).issubset(KNOWN_ACTIVITIES | {None}):
+        if "activity" in res and not set(Counter(act[:200000])).issubset(KNOWN_ACTIVITIES | {None}):
             return False
         exp = res.get("exp_no")
         if exp is not None and not str(exp[0]).lower().startswith("exp"):
+            return False
+        if "timestamp" in res and not is_time(res["timestamp"]):
             return False
         return True
 
@@ -121,6 +127,17 @@ def _decode_text_columns(h, mcos, names, data_cells, n_rows):
     by_order = {names[i]: ordered[j] for j, i in enumerate(text_cols) if j < len(ordered)}
     if plausible(by_order):
         return by_order
+    # 3rd choice: recognise the columns by their content
+    by_content = {}
+    for arr in decoded.values():
+        if is_time(arr):
+            by_content["timestamp"] = arr
+        elif str(arr[0]).lower().startswith("exp"):
+            by_content["exp_no"] = arr
+        elif set(Counter(arr[:200000])).issubset(KNOWN_ACTIVITIES | {None}):
+            by_content["activity"] = arr
+    if by_content and plausible(by_content):
+        return {**(by_id or by_order), **by_content}
     # last resort: return whatever the id mapping found; caller falls back on content
     return by_id or by_order
 
