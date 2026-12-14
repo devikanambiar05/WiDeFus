@@ -164,7 +164,12 @@ def load_operanet(path, links=None, dtype=np.complex64, verbose=True):
                 activity = v
                 break
     if activity is None:
-        raise RuntimeError(f"could not identify the activity column; decoded: {list(text)}")
+        if "person_id" not in text:
+            # Background recordings (empty room: exp001, exp019, exp034, exp055) carry only
+            # timestamp and exp_no columns. Every row is then labelled "background".
+            activity = ["background"] * n_rows
+        else:
+            raise RuntimeError(f"could not identify the activity column; decoded: {list(text)}")
 
     out = dict(
         csi=csi, link_names=use_links, subcarriers=subs, n_rows=n_rows,

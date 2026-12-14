@@ -21,8 +21,8 @@ Run from phase_model_study/:
 """
 
 import argparse
-import shutil
 import sys
+import time
 from pathlib import Path
 
 import requests
@@ -50,7 +50,24 @@ def open_archive():
             return size
 
     # Every range request goes through URL again, so each one gets a fresh signed storage link.
-    return RemoteZip(URL, fetcher=SizedFetcher, support_suffix_range=False)
+    # timeout: a connection that stops sending for 60 s raises an error instead of hanging forever.
+    return RemoteZip(URL, fetcher=SizedFetcher, support_suffix_range=False, timeout=60)
+
+
+def copy_with_progress(src, dst, total):
+    """Copy in 8 MB blocks and print progress and speed every ~100 MB."""
+    done, t0, last = 0, time.time(), 0
+    while True:
+        block = src.read(8 * 1024 * 1024)
+        if not block:
+            break
+        dst.write(block)
+        done += len(block)
+        if done - last >= 100 * 1024 * 1024:
+            last = done
+            rate = done / max(time.time() - t0, 1e-6)
+            eta_min = (total - done) / max(rate, 1) / 60
+            print(f"    {done / 1e9:.2f} / {total / 1e9:.2f} GB, {rate / 1e6:.2f} MB/s, about {eta_min:.0f} min left", flush=True)
 
 
 def main():
@@ -72,23 +89,35 @@ def main():
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
     for n in args.exps:
-        with open_archive() as z:
-            tag = f"_exp{n:03d}.mat"
-            match = [i for i in z.infolist() if i.filename.endswith(tag)]
-            if not match:
-                print(f"exp{n:03d}: not in the archive (use --list)")
-                continue
-            info = match[0]
-            dest = out / Path(info.filename).name
-            if dest.exists() and dest.stat().st_size == info.file_size:
-                print(f"{dest}: already complete, skipping")
-                continue
-            part = dest.with_suffix(".mat.part")
-            print(f"{info.filename}: {info.file_size / 1e9:.2f} GB -> {dest}", flush=True)
-            with z.open(info) as src, open(part, "wb") as dst:
-                shutil.copyfileobj(src, dst, length=16 * 1024 * 1024)
-            part.rename(dest)
-            print(f"{dest}: done, CRC ok", flush=True)
+        for attempt in range(1, 4):
+            try:
+                fetch_one(n, out)
+                break
+            except Exception as e:  # network drop, timeout, CRC error: start this recording again
+                print(f"exp{n:03d}: attempt {attempt} failed ({type(e).__name__}: {e})", flush=True)
+                time.sleep(10)
+        else:
+            print(f"exp{n:03d}: gave up after 3 attempts, moving on", flush=True)
+
+
+def fetch_one(n, out):
+    with open_archive() as z:
+        tag = f"_exp{n:03d}.mat"
+        match = [i for i in z.infolist() if i.filename.endswith(tag)]
+        if not match:
+            print(f"exp{n:03d}: not in the archive (use --list)")
+            return
+        info = match[0]
+        dest = out / Path(info.filename).name
+        if dest.exists() and dest.stat().st_size == info.file_size:
+            print(f"{dest}: already complete, skipping")
+            return
+        part = dest.with_suffix(".mat.part")
+        print(f"{info.filename}: {info.file_size / 1e9:.2f} GB -> {dest}", flush=True)
+        with z.open(info) as src, open(part, "wb") as dst:
+            copy_with_progress(src, dst, info.file_size)
+        part.rename(dest)
+        print(f"{dest}: done, CRC ok", flush=True)
 
 
 if __name__ == "__main__":

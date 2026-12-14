@@ -1,0 +1,497 @@
+{
+  "source": {
+    "files": [
+      "wificsi1_exp001.mat",
+      "wificsi1_exp019.mat",
+      "wificsi1_exp055.mat",
+      "wificsi1_exp018.mat",
+      "wificsi1_exp029.mat",
+      "wificsi1_exp030.mat",
+      "wificsi1_exp031.mat",
+      "wificsi1_exp032.mat",
+      "wificsi1_exp056.mat",
+      "wificsi1_exp058.mat",
+      "wificsi1_exp059.mat",
+      "wificsi1_exp060.mat"
+    ],
+    "antenna_pair": [
+      "tx1rx1",
+      "tx1rx2"
+    ],
+    "still_minutes": 62.4,
+    "windows": 1673,
+    "note": "still periods only; held-out persons Five and Seven excluded"
+  },
+  "white_noise": {
+    "amp_rel": {
+      "n": 1673,
+      "median": 0.042308826100726275,
+      "p10": 0.02311802986181446,
+      "p90": 0.06785675381824897
+    },
+    "snr_db": {
+      "n": 1673,
+      "median": 27.47138048843415,
+      "p10": 23.368138558129584,
+      "p90": 32.72098374508096
+    },
+    "conj_phase_rad": {
+      "n": 1673,
+      "median": 0.033634955279330886,
+      "p10": 0.02166476930132836,
+      "p90": 0.06116057577253109
+    }
+  },
+  "slow_drift": {
+    "window_s": 2.0,
+    "block_s": 0.25,
+    "amp_rel": {
+      "n": 1673,
+      "median": 0.021382955781861963,
+      "p10": 0.0016797439832082132,
+      "p90": 0.06585060078331031
+    },
+    "conj_phase_rad": {
+      "n": 1673,
+      "median": 0.026052173227071762,
+      "p10": 0.002389383781701326,
+      "p90": 0.08795252144336699
+    }
+  },
+  "gain_jumps": {
+    "per_min": 10.207920679812867,
+    "size_db": {
+      "n": 637,
+      "median": 1.1946048736572266,
+      "p10": 1.0332901000976562,
+      "p90": 1.3693275451660156
+    },
+    "threshold": "max(1 dB, 6 x level noise)"
+  },
+  "bursts": {
+    "per_min": 13.589194248793266,
+    "length_ms": {
+      "n": 848,
+      "median": 0.6470323516173335,
+      "p10": 0.6451322566129238,
+      "p90": 0.6552327616380499
+    },
+    "size_rel": {
+      "n": 848,
+      "median": 0.16653577087763702,
+      "p10": 0.14489386966247916,
+      "p90": 0.2467380003671798
+    }
+  },
+  "packet_timing": {
+    "wificsi1_exp001.mat": {
+      "packets_per_s": 1600.0,
+      "note": "timestamps not parsed: not enough values to unpack (expected 3, got 1)"
+    },
+    "wificsi1_exp019.mat": {
+      "packets_per_s": 1600.0,
+      "note": "timestamps not parsed: not enough values to unpack (expected 3, got 1)"
+    },
+    "wificsi1_exp055.mat": {
+      "packets_per_s": 1600.0,
+      "note": "timestamps not parsed: not enough values to unpack (expected 3, got 1)"
+    },
+    "wificsi1_exp018.mat": {
+      "packets_per_s": 1575.46872538168,
+      "gaps_per_min": 2.055825612934461,
+      "gap_ms_median": 10.999999998603016,
+      "gap_ms_p90": 12.000000002444722
+    },
+    "wificsi1_exp029.mat": {
+      "packets_per_s": 1388.4337683974486,
+      "gaps_per_min": 13.063205882912966,
+      "gap_ms_median": 16.00000000325963,
+      "gap_ms_p90": 20.800000001327145
+    },
+    "wificsi1_exp030.mat": {
+      "packets_per_s": 1542.775592069335,
+      "gaps_per_min": 9.132607513365405,
+      "gap_ms_median": 16.999999999825377,
+      "gap_ms_p90": 27.30000000083238
+    },
+    "wificsi1_exp031.mat": {
+      "packets_per_s": 1506.9700851479945,
+      "gaps_per_min": 68.71631219152651,
+      "gap_ms_median": 16.999999999825377,
+      "gap_ms_p90": 63.00000000192085
+    },
+    "wificsi1_exp032.mat": {
+      "packets_per_s": 1157.349537037115,
+      "gaps_per_min": 139.7884301274967,
+      "gap_ms_median": 18.000000003667083,
+      "gap_ms_p90": 67.99999999930151
+    },
+    "wificsi1_exp056.mat": {
+      "packets_per_s": 1544.8014830831542,
+      "gaps_per_min": 2.459045932575509,
+      "gap_ms_median": 10.000000002037268,
+      "gap_ms_p90": 12.000000002444722
+    },
+    "wificsi1_exp058.mat": {
+      "packets_per_s": 1545.517774343713,
+      "gaps_per_min": 2.797481419001269,
+      "gap_ms_median": 10.000000002037268,
+      "gap_ms_p90": 12.500000000727596
+    },
+    "wificsi1_exp059.mat": {
+      "packets_per_s": 1550.0697566266558,
+      "gaps_per_min": 2.544318854038786,
+      "gap_ms_median": 10.000000002037268,
+      "gap_ms_p90": 11.999999995168764
+    },
+    "wificsi1_exp060.mat": {
+      "packets_per_s": 1526.1752136752882,
+      "gaps_per_min": 2.3748301925732784,
+      "gap_ms_median": 10.999999998603016,
+      "gap_ms_p90": 12.000000002444722
+    }
+  },
+  "per_file": {
+    "wificsi1_exp001.mat": {
+      "person": "none (empty room)",
+      "room": "",
+      "still_s": 390.0,
+      "timing": {
+        "packets_per_s": 1600.0,
+        "note": "timestamps not parsed: not enough values to unpack (expected 3, got 1)"
+      },
+      "amp_white_rel": {
+        "n": 194,
+        "median": 0.025281404975754658,
+        "p10": 0.024790305854052758,
+        "p90": 0.026155262209471657
+      },
+      "phase_white_rad": {
+        "n": 194,
+        "median": 0.03291597350767257,
+        "p10": 0.03245875066559172,
+        "p90": 0.033324961915810726
+      },
+      "gain_jumps_per_min": 0.0,
+      "bursts_per_min": 6.6157874998798
+    },
+    "wificsi1_exp019.mat": {
+      "person": "none (empty room)",
+      "room": "",
+      "still_s": 320.9,
+      "timing": {
+        "packets_per_s": 1600.0,
+        "note": "timestamps not parsed: not enough values to unpack (expected 3, got 1)"
+      },
+      "amp_white_rel": {
+        "n": 160,
+        "median": 0.06635113514949474,
+        "p10": 0.06364618499212983,
+        "p90": 0.0676214259860415
+      },
+      "phase_white_rad": {
+        "n": 160,
+        "median": 0.06094051021771631,
+        "p10": 0.06007888006651263,
+        "p90": 0.061778803922317306
+      },
+      "gain_jumps_per_min": 4.113951789627465,
+      "bursts_per_min": 0.0
+    },
+    "wificsi1_exp055.mat": {
+      "person": "none (empty room)",
+      "room": "",
+      "still_s": 367.9,
+      "timing": {
+        "packets_per_s": 1600.0,
+        "note": "timestamps not parsed: not enough values to unpack (expected 3, got 1)"
+      },
+      "amp_white_rel": {
+        "n": 183,
+        "median": 0.022596604688656825,
+        "p10": 0.02172057668005639,
+        "p90": 0.024364311657849472
+      },
+      "phase_white_rad": {
+        "n": 183,
+        "median": 0.021867655273854494,
+        "p10": 0.021510782234153463,
+        "p90": 0.022390585974726134
+      },
+      "gain_jumps_per_min": 3.9144794965544425,
+      "bursts_per_min": 6.524132494257404
+    },
+    "wificsi1_exp018.mat": {
+      "person": "Three",
+      "room": "1",
+      "still_s": 44.8,
+      "timing": {
+        "packets_per_s": 1575.46872538168,
+        "gaps_per_min": 2.055825612934461,
+        "gap_ms_median": 10.999999998603016,
+        "gap_ms_p90": 12.000000002444722
+      },
+      "amp_white_rel": {
+        "n": 17,
+        "median": 0.0658362167113338,
+        "p10": 0.0454572400439761,
+        "p90": 0.0836204061327509
+      },
+      "phase_white_rad": {
+        "n": 17,
+        "median": 0.05715995107717927,
+        "p10": 0.0492011261773511,
+        "p90": 0.06881039683781678
+      },
+      "gain_jumps_per_min": 5.35706687387157,
+      "bursts_per_min": 0.0
+    },
+    "wificsi1_exp029.mat": {
+      "person": "Three",
+      "room": "1",
+      "still_s": 116.8,
+      "timing": {
+        "packets_per_s": 1388.4337683974486,
+        "gaps_per_min": 13.063205882912966,
+        "gap_ms_median": 16.00000000325963,
+        "gap_ms_p90": 20.800000001327145
+      },
+      "amp_white_rel": {
+        "n": 52,
+        "median": 0.037804834169995034,
+        "p10": 0.026032949166343317,
+        "p90": 0.055417400813033375
+      },
+      "phase_white_rad": {
+        "n": 52,
+        "median": 0.03973841229231004,
+        "p10": 0.0361424055086147,
+        "p90": 0.04537046944874939
+      },
+      "gain_jumps_per_min": 11.299214391397237,
+      "bursts_per_min": 0.0
+    },
+    "wificsi1_exp030.mat": {
+      "person": "One",
+      "room": "1",
+      "still_s": 296.1,
+      "timing": {
+        "packets_per_s": 1542.775592069335,
+        "gaps_per_min": 9.132607513365405,
+        "gap_ms_median": 16.999999999825377,
+        "gap_ms_p90": 27.30000000083238
+      },
+      "amp_white_rel": {
+        "n": 126,
+        "median": 0.03969951443057051,
+        "p10": 0.031225741839499156,
+        "p90": 0.07086084187926478
+      },
+      "phase_white_rad": {
+        "n": 126,
+        "median": 0.04673342529944242,
+        "p10": 0.04020234636147174,
+        "p90": 0.059093878977436884
+      },
+      "gain_jumps_per_min": 10.33309908427579,
+      "bursts_per_min": 0.0
+    },
+    "wificsi1_exp031.mat": {
+      "person": "Six",
+      "room": "1",
+      "still_s": 414.8,
+      "timing": {
+        "packets_per_s": 1506.9700851479945,
+        "gaps_per_min": 68.71631219152651,
+        "gap_ms_median": 16.999999999825377,
+        "gap_ms_p90": 63.00000000192085
+      },
+      "amp_white_rel": {
+        "n": 181,
+        "median": 0.05684968199449486,
+        "p10": 0.04070308979257719,
+        "p90": 0.07016061085153463
+      },
+      "phase_white_rad": {
+        "n": 181,
+        "median": 0.046038680599855886,
+        "p10": 0.04218722387467845,
+        "p90": 0.057855679642260724
+      },
+      "gain_jumps_per_min": 33.12212896744289,
+      "bursts_per_min": 0.0
+    },
+    "wificsi1_exp032.mat": {
+      "person": "Two",
+      "room": "1",
+      "still_s": 443.8,
+      "timing": {
+        "packets_per_s": 1157.349537037115,
+        "gaps_per_min": 139.7884301274967,
+        "gap_ms_median": 18.000000003667083,
+        "gap_ms_p90": 67.99999999930151
+      },
+      "amp_white_rel": {
+        "n": 197,
+        "median": 0.05776933693756074,
+        "p10": 0.03869868013124311,
+        "p90": 0.10532152777838824
+      },
+      "phase_white_rad": {
+        "n": 197,
+        "median": 0.059596320778158365,
+        "p10": 0.051917527969206276,
+        "p90": 0.06902115742215158
+      },
+      "gain_jumps_per_min": 6.353863829078891,
+      "bursts_per_min": 2.2982060658370456
+    },
+    "wificsi1_exp056.mat": {
+      "person": "One",
+      "room": "2",
+      "still_s": 366.2,
+      "timing": {
+        "packets_per_s": 1544.8014830831542,
+        "gaps_per_min": 2.459045932575509,
+        "gap_ms_median": 10.000000002037268,
+        "gap_ms_p90": 12.000000002444722
+      },
+      "amp_white_rel": {
+        "n": 150,
+        "median": 0.039380321727052206,
+        "p10": 0.02178570445850197,
+        "p90": 0.06451540154746864
+      },
+      "phase_white_rad": {
+        "n": 150,
+        "median": 0.02010511819161094,
+        "p10": 0.019012560386623363,
+        "p90": 0.02236576069069981
+      },
+      "gain_jumps_per_min": 11.959837976590585,
+      "bursts_per_min": 17.36634007559729
+    },
+    "wificsi1_exp058.mat": {
+      "person": "Two",
+      "room": "2",
+      "still_s": 320.8,
+      "timing": {
+        "packets_per_s": 1545.517774343713,
+        "gaps_per_min": 2.797481419001269,
+        "gap_ms_median": 10.000000002037268,
+        "gap_ms_p90": 12.500000000727596
+      },
+      "amp_white_rel": {
+        "n": 137,
+        "median": 0.043435160797418715,
+        "p10": 0.025571870693495632,
+        "p90": 0.06607625385449042
+      },
+      "phase_white_rad": {
+        "n": 137,
+        "median": 0.029273000119921316,
+        "p10": 0.027612724067928644,
+        "p90": 0.03733190508229883
+      },
+      "gain_jumps_per_min": 11.22328300679458,
+      "bursts_per_min": 21.324237712909703
+    },
+    "wificsi1_exp059.mat": {
+      "person": "Six",
+      "room": "2",
+      "still_s": 309.9,
+      "timing": {
+        "packets_per_s": 1550.0697566266558,
+        "gaps_per_min": 2.544318854038786,
+        "gap_ms_median": 10.000000002037268,
+        "gap_ms_p90": 11.999999995168764
+      },
+      "amp_white_rel": {
+        "n": 133,
+        "median": 0.04263109508551599,
+        "p10": 0.028329968632535056,
+        "p90": 0.06562705452348307
+      },
+      "phase_white_rad": {
+        "n": 133,
+        "median": 0.0307762293752461,
+        "p10": 0.028651058569363487,
+        "p90": 0.03610573682844792
+      },
+      "gain_jumps_per_min": 11.618092436412462,
+      "bursts_per_min": 65.25495251785
+    },
+    "wificsi1_exp060.mat": {
+      "person": "Three",
+      "room": "2",
+      "still_s": 352.2,
+      "timing": {
+        "packets_per_s": 1526.1752136752882,
+        "gaps_per_min": 2.3748301925732784,
+        "gap_ms_median": 10.999999998603016,
+        "gap_ms_p90": 12.000000002444722
+      },
+      "amp_white_rel": {
+        "n": 143,
+        "median": 0.03877294712545226,
+        "p10": 0.02403374580849507,
+        "p90": 0.06456814640282006
+      },
+      "phase_white_rad": {
+        "n": 143,
+        "median": 0.03122016476478938,
+        "p10": 0.02917711103462077,
+        "p90": 0.043341817823552564
+      },
+      "gain_jumps_per_min": 7.666311463585904,
+      "bursts_per_min": 32.53923310099795
+    }
+  },
+  "moving_static_ratio": {
+    "all": {
+      "n": 6943,
+      "median": 0.15831652116559958,
+      "p10": 0.0,
+      "p90": 0.4555003125189384
+    },
+    "by_activity": {
+      "bodyrotate": {
+        "n": 1764,
+        "median": 0.14038838667306586,
+        "p10": 0.0,
+        "p90": 0.37192846873844954
+      },
+      "liedown": {
+        "n": 723,
+        "median": 0.11715824677271756,
+        "p10": 0.0,
+        "p90": 0.37532155947100015
+      },
+      "sit": {
+        "n": 860,
+        "median": 0.14502874746597172,
+        "p10": 0.0,
+        "p90": 0.42508190849752714
+      },
+      "stand": {
+        "n": 819,
+        "median": 0.11949315976430337,
+        "p10": 0.0,
+        "p90": 0.3882318006672135
+      },
+      "standfromlie": {
+        "n": 722,
+        "median": 0.08791448212396247,
+        "p10": 0.0,
+        "p90": 0.2902921553563611
+      },
+      "walk": {
+        "n": 2055,
+        "median": 0.24645041171679904,
+        "p10": 0.056387923310536804,
+        "p90": 0.5260754923719434
+      }
+    },
+    "note": "Exp 4 raw estimator, 2 s windows vs nearest still period"
+  }
+}
