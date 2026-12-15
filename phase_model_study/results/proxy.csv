@@ -17,3 +17,21 @@ identity,{},conj,0,0.02,wificsi1_exp056,One,2,1.1283826794725655
 identity,{},conj,0,0.02,wificsi1_exp058,Two,2,17.009444105195463
 identity,{},conj,0,0.02,wificsi1_exp059,Six,2,17.410954600242615
 identity,{},conj,0,0.02,wificsi1_exp060,Three,2,15.02010096157539
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp018,Three,1,8.303146117873085
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp029,Three,1,0.6378310916808344
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp030,One,1,5.610713898165685
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp031,Six,1,1.5158906979997968
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp032,Two,1,1.7110691278439294
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp056,One,2,1.1252751594913386
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp058,Two,2,10.861011812658223
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp059,Six,2,11.189518218787764
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,wificsi1_exp060,Three,2,8.399355851805012
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp018,Three,1,5.681568981160813
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp029,Three,1,0.5785099818057963
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp030,One,1,3.5846115206765794
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp031,Six,1,1.3110089450573066
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp032,Two,1,1.674537267824256
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp056,One,2,0.5174689628128941
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp058,Two,2,3.842900211231946
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp059,Six,2,4.039823973774617
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp060,Three,2,3.994279213243464

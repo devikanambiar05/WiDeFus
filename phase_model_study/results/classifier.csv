@@ -11,3 +11,15 @@ identity,{},conj,0,0.02,leave_one_person_out,test_Three,2715,1299,0.358737490377
 identity,{},conj,0,0.02,leave_one_person_out,test_Six,3103,911,0.43029637760702527,0.3097053519209342,v2
 identity,{},conj,0,0.02,cross_room,room1_to_room2,1941,2073,0.32223830197780995,0.231479731542125,v2
 identity,{},conj,0,0.02,cross_room,room2_to_room1,2073,1941,0.20968572900566718,0.1303034851363419,v2
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,leave_one_person_out,test_One,3041,973,0.3494347379239466,0.2574972508494165,v2
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,leave_one_person_out,test_Two,3183,831,0.4368231046931408,0.2945095197072757,v2
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,leave_one_person_out,test_Three,2715,1299,0.37028483448806776,0.2673775292341485,v2
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,leave_one_person_out,test_Six,3103,911,0.38309549945115257,0.26809176485633096,v2
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,cross_room,room1_to_room2,1941,2073,0.33912204534491075,0.20624180550433682,v2
+bandpass,"{""f_hi"": 80, ""f_lo"": 2}",conj,0,1.759,cross_room,room2_to_room1,2073,1941,0.24626481195260175,0.1762866491390052,v2
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,leave_one_person_out,test_One,3041,973,0.249743062692703,0.19157137546077804,v2
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,leave_one_person_out,test_Two,3183,831,0.3778580024067389,0.2685183871615175,v2
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,leave_one_person_out,test_Three,2715,1299,0.27713625866050806,0.2135206875419919,v2
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,leave_one_person_out,test_Six,3103,911,0.3973655323819978,0.2812559932621412,v2
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,cross_room,room1_to_room2,1941,2073,0.28171731789676796,0.20800512478239835,v2
+bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,cross_room,room2_to_room1,2073,1941,0.23493044822256567,0.1361634811951287,v2

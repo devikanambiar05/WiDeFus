@@ -97,6 +97,8 @@ The raw estimate is the main number. It reads slightly high, which is in the pap
 
 The overall median is 0.109, and **0 of 1140 windows reach 1**. The noise floor (still vs still) reaches at most 0.184. All 9 links agree. The assumption is violated in both rooms.
 
+Update (14 Dec 2026): repeated on 9 recordings of 4 persons; see Section 13.1. 12 of 6943 windows reach 1, all from one walking stretch on one antenna, and none once level changes are removed.
+
 ## 8. Experiment 5 test A (real data): do phase offsets cancel?
 
 WiDeFus (Eq. 7 and 8) assumes that per-packet offsets cancel when you take phase differences over time. On still periods we measure the spread of the packet-to-packet phase difference:
@@ -142,7 +144,7 @@ A window counts as clear motion if its excess power is at least 3 times the stil
 ## 11. What the evidence supports
 
 Main claims:
-* **Experiment 4:** real moving/static ratios are around 0.1 to 0.35, and 0 of 1140 windows reach 1.
+* **Experiment 4:** real moving/static ratios are around 0.1 to 0.35 (median 0.16 over 4 persons, 2 rooms). Only 12 of 6943 windows (0.17%) reach 1, all from one 45 s walking stretch on one antenna; with level changes removed, none do (Section 13.1).
 * **Experiment 5 test A:** offsets do not cancel. The raw spread is 1.45 to 2.54 rad, against 0.03 to 0.05 rad after cleaning.
 
 Supporting results:
@@ -150,9 +152,59 @@ Supporting results:
 
 ## 12. Limitations
 
-* One person ("One"), two rooms, one dataset, one hardware type (Intel 5300).
+* Four development persons (One, Two, Three, Six) and two rooms since 14 Dec (Experiment 5 test A still uses person One only), one dataset, one hardware type (Intel 5300).
 * The simulator has a single antenna, a path model and four motion families.
 * Slow changes during motion (D) are outside our static plus moving-path model.
 * B' is only marginal.
 * The ratio estimator reads 20 to 50 % high at very small ratios (in the paper's favour) and about 25 % low above 2.
 * WiDeFus does not report sigma, N_K or lambda. We used Devika's K and sigma, and penalties tuned in the paper's favour. We plan to ask the authors for their values.
+
+## 13. Real-data expansion (14 to 16 Dec 2026)
+
+### 13.1 More recordings, people and the moving/static ratio again
+
+We downloaded 13 more OPERAnet recordings (`tools/fetch_operanet.py`; list in `results/operanet_list.txt`, people in `results/operanet_people.txt`). Five persons appear in both rooms (One, Two, Three, Five, Six), Seven only in Room 2, and there are three empty-room recordings (exp001, exp019 in Room 1, exp055 in Room 2).
+
+Held out, chosen before any results were seen: person Five (exp033, exp061) for the final numbers only, person Seven (exp057) as an extra unseen-person check.
+
+The ratio (Exp 4 estimator, tx1rx1 and tx1rx2, 2 s windows, 1 s hop) over the 9 development recordings with a person: median 0.158, 10th percentile 0.000, 90th percentile 0.456, n = 6943 windows. 12 windows reach 1 (max 1.61). All 12 are one 45 s walking stretch of person Six in Room 1 (exp031, 468 to 512 s):
+* only antenna tx1rx2 is above 1 (1.16 to 1.90); tx1rx1 stays at 0.54 to 0.81;
+* with per-packet level normalisation, all 12 fall to 0.33 to 0.59;
+* exp031 has by far the most gain jumps (229; next highest 73), and its reference still period is 56 s away.
+A level change between the reference and the walk is the likely cause. Claim for the paper: fewer than 0.2% of windows reach 1 on the raw estimate, on one antenna, and none once level changes are removed.
+
+### 13.2 Noise profile (hand-off to Devika's simulator v2)
+
+`experiments/noise_profile.py`, 62.7 min of still data, 1684 windows of 2 s, antenna pair tx1rx1 / tx1rx2. Full numbers in `results/noise_profile.json`.
+
+| Quantity | Empty room | Person standing still |
+|---|---|---|
+| Amplitude white noise (relative) | 0.025 (about 32 dB) | 0.047 (about 26 dB) |
+| Two-antenna phase white noise | 0.033 rad | 0.040 rad |
+| Amplitude slow wander in 2 s | 0.002 | 0.034 |
+| Two-antenna phase slow wander in 2 s | 0.003 rad | 0.041 rad |
+
+* The two-antenna phase noise agrees with Experiment 5 test A (0.03 to 0.05 rad), measured differently.
+* A person standing still adds about 15 times more slow wander than the empty room (breathing and small movements).
+* Gain jumps: 10.2 per minute, sizes 1.0 to 1.4 dB (median 1.19), consistent with 1 dB level quantisation. Steps under 1 dB are not counted, so the rate is a lower bound.
+* Bursts: 13.5 per minute, always one packet long (0.65 ms).
+* Packet rate: 1157 to 1599 packets/s depending on the recording (exp032 loses many packets).
+
+### 13.3 Pipelines and real-data windows
+
+`benchmark/pipelines.py` mirrors Devika's four pipelines (`comparison/preprocessing/pipeline.py`, commit 043a1a8) and adds packet timestamps: after the per-packet step the packets are put on an even grid, low-passed and brought to 500 Hz. Checked against a frozen copy of her file: identical output on evenly spaced data for all four pipelines, with and without the filter. With uneven packets, the per-packet offsets still cancel exactly. Resampling the raw CSI first instead gives an error of about 0.8 NMSE (`tests/test_pipelines.py`).
+
+`tools/export_operanet_windows.py` cut the 12 development recordings into 4562 windows of 2 s (6.9 GB, kept out of git): raw packets of the antenna pair plus a time for every packet. OPERAnet stamps have 1 ms resolution with about 1.5 packets per stamp; steps over 5 ms are 0.2% (real packet loss, up to 23 ms). Packet times come from a straight-line fit per stretch between gaps; on a test with known times the error drops from about 1 ms (raw stamps) to 0.001 ms.
+
+Check after export (conj pipeline, 40 windows per activity, energy in 2 to 80 Hz relative to still): walk 12.2x, standfromlie 8.3x, bodyrotate 6.6x, sit 5.4x, liedown 2.4x, stand 1.15x, empty room 0.24x.
+
+### 13.4 Real-data classifier (K5) and the identity baseline
+
+`benchmark/classifier.py`: pipeline, then method, then 11 fixed features per window, then a random forest (300 trees). Splits never share a person (leave one person out over One, Two, Three, Six) or a room (Room 1 to Room 2 and back). 7 classes, so chance macro-F1 is about 0.14.
+
+| Run | Leave one person out, macro-F1 (One / Two / Three / Six, mean) | Room 1 to 2 | Room 2 to 1 |
+|---|---|---|---|
+| v1: raw features | 0.264 / 0.317 / 0.237 / 0.312, mean 0.283 | 0.238 | 0.118 |
+| v2: log energies relative to the recording's median, classes weighted evenly | 0.300 / 0.361 / 0.273 / 0.310, mean 0.311 | 0.231 | 0.130 |
+
+v2 was set once, before any method was compared, and is now frozen. Unseen-room scores are near chance even with no method applied, so cross-room results are reported but cannot separate methods. The leave-one-person-out score is the main real-data score, read against the identity baseline (0.311). Motion vs still (proxy, 2 to 80 Hz): 9.7x for identity.
