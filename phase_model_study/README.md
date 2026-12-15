@@ -38,6 +38,7 @@ phase_model_study/
     runner.py            pipeline -> method -> scores -> results.csv (K2)
     reference.py         test stand-ins only (identity, bandpass, conj pipeline)
     pipelines.py         Devika's 4 pipelines mirrored, plus packet timestamps for real data
+    classifier.py        real-data scores: activity classifier and motion-band proxy (K5)
   tests/                 python -m pytest -q tests
   tools/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b

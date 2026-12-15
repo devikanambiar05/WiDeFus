@@ -1,0 +1,190 @@
+"""
+Real-data scores for a method (task K5, guide T16): activity classifier and motion-band proxy.
+
+Real windows have no target, so NMSE cannot be used. Two scores instead:
+
+1. Classifier. Every window goes through pipeline -> method; a fixed set of simple features is
+   taken from the method's output; a random forest (same settings for every method) predicts
+   the activity. Splits never mix one person (or one room) between training and testing:
+     - leave-one-person-out over the development persons (One, Two, Three, Six)
+     - room 1 -> room 2 and room 2 -> room 1
+   Reported: accuracy and macro-F1 per fold.
+2. Motion-band proxy. For each recording: median energy of the method's output inside the band
+   during moving windows / the same during still windows ('noactivity'). Higher = the method keeps
+   more motion relative to what it lets through when nobody moves. Empty-room windows
+   ('background') are not used here: with nobody in the room they are quieter than a person
+   standing still and would flatter every method.
+
+Features (per window, from the method output est, shape (T, M), at 500 Hz):
+  log energy in 6 bands (1-5, 5-10, 10-20, 20-40, 40-80, 80-200 Hz, summed over subcarriers),
+  log total variance, spectral centroid, dominant frequency, variation of energy over 0.25 s
+  frames, share of variance in the first principal component across subcarriers.
+
+Run from phase_model_study/:
+    python -m benchmark.classifier --windows ~/research/data/operanet_windows/manifest.csv \\
+        --method identity --pipeline conj
+Appends to results/classifier.csv and results/proxy.csv.
+"""
+
+import argparse
+import csv
+import json
+import time
+from pathlib import Path
+
+import numpy as np
+from sklearn.ensemble import RandomForestClassifier
+from sklearn.metrics import accuracy_score, f1_score
+
+from benchmark.pipelines import make_theta
+from benchmark.runner import load_registry
+
+FS_OUT = 500.0
+BANDS = [(1, 5), (5, 10), (10, 20), (20, 40), (40, 80), (80, 200)]
+ACTIVITIES = ["noactivity", "walk", "sit", "stand", "liedown", "standfromlie", "bodyrotate"]
+DEV_PERSONS = ["One", "Two", "Three", "Six"]
+
+
+def features(est, fs=FS_OUT):
+    x = est - est.mean(axis=0)
+    p = np.abs(np.fft.rfft(x, axis=0)) ** 2
+    ps = p.sum(axis=1)
+    f = np.fft.rfftfreq(x.shape[0], 1 / fs)
+    band = [np.log10(ps[(f >= lo) & (f < hi)].sum() + 1e-12) for lo, hi in BANDS]
+    tot = ps[f >= 1].sum() + 1e-12
+    centroid = float((f * ps)[f >= 1].sum() / tot)
+    dom = float(f[f >= 1][np.argmax(ps[f >= 1])]) if np.any(f >= 1) else 0.0
+    n = int(0.25 * fs)
+    frames = [np.sum(x[s:s + n] ** 2) for s in range(0, x.shape[0] - n + 1, n)]
+    frame_var = float(np.std(np.log10(np.asarray(frames) + 1e-12))) if frames else 0.0
+    sv = np.linalg.svd(x, compute_uv=False) ** 2
+    pc1 = float(sv[0] / max(sv.sum(), 1e-12))
+    return np.array(band + [np.log10(np.var(x) + 1e-12), centroid, dom, frame_var, pc1])
+
+
+def band_energy(est, fs, f_lo, f_hi):
+    x = est - est.mean(axis=0)
+    p = (np.abs(np.fft.rfft(x, axis=0)) ** 2).sum(axis=1)
+    f = np.fft.rfftfreq(x.shape[0], 1 / fs)
+    return float(p[(f >= f_lo) & (f <= f_hi)].sum())
+
+
+def read_manifest(path, splits=("dev",)):
+    path = Path(path).expanduser()
+    rows = [r for r in csv.DictReader(open(path)) if r["split"] in splits]
+    for r in rows:
+        r["abs_path"] = str(path.parent / r["path"])
+    return rows
+
+
+def process(rows, method, pipeline, cutoff_hz, band):
+    """Run pipeline + method on every window. Returns feature matrix, per-window band energy, runtime."""
+    X, E, t_ms = [], [], []
+    for i, r in enumerate(rows):
+        z = np.load(r["abs_path"])
+        theta = make_theta(z["csi"], float(z["fs"]), pipeline, cutoff_hz=cutoff_hz, t=z["t"], fs_out=FS_OUT)
+        t0 = time.perf_counter()
+        est = np.asarray(method.extract_human(theta, FS_OUT), dtype=float)
+        t_ms.append((time.perf_counter() - t0) * 1e3)
+        if est.shape != theta.shape:
+            raise ValueError(f"method returned {est.shape} for input {theta.shape}")
+        X.append(features(est))
+        E.append(band_energy(est, FS_OUT, *band))
+        if (i + 1) % 500 == 0:
+            print(f"  {i + 1}/{len(rows)} windows", flush=True)
+    return np.array(X), np.array(E), float(np.median(t_ms))
+
+
+def folds(rows):
+    persons = np.array([r["person"] for r in rows])
+    rooms = np.array([r["room"] for r in rows])
+    for p in DEV_PERSONS:
+        if (persons == p).any() and (persons != p).any():
+            yield "leave_one_person_out", f"test_{p}", persons != p, persons == p
+    for a, b in (("1", "2"), ("2", "1")):
+        if (rooms == a).any() and (rooms == b).any():
+            yield "cross_room", f"room{a}_to_room{b}", rooms == a, rooms == b
+
+
+def classify(X, y, rows, seed=0):
+    out = []
+    for kind, name, tr, te in folds(rows):
+        clf = RandomForestClassifier(n_estimators=300, random_state=seed, n_jobs=-1)
+        clf.fit(X[tr], y[tr])
+        pred = clf.predict(X[te])
+        out.append(dict(split_type=kind, fold=name, n_train=int(tr.sum()), n_test=int(te.sum()),
+                        accuracy=accuracy_score(y[te], pred),
+                        macro_f1=f1_score(y[te], pred, average="macro", labels=np.unique(y[te]), zero_division=0)))
+    return out
+
+
+def proxy(rows, E):
+    out = []
+    for rec in sorted({r["recording"] for r in rows}):
+        idx = [i for i, r in enumerate(rows) if r["recording"] == rec]
+        still = [E[i] for i in idx if rows[i]["label"] == "noactivity"]
+        moving = [E[i] for i in idx if rows[i]["label"] not in ("noactivity", "background")]
+        if still and moving:
+            out.append(dict(recording=rec, person=rows[idx[0]]["person"], room=rows[idx[0]]["room"],
+                            motion_vs_still=float(np.median(moving) / max(np.median(still), 1e-12))))
+    return out
+
+
+def append_csv(path, rows):
+    if not rows:
+        return
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    new = not path.exists()
+    with open(path, "a", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
+        if new:
+            w.writeheader()
+        w.writerows(rows)
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--windows", required=True, help="manifest.csv of the exported real windows")
+    ap.add_argument("--method", required=True)
+    ap.add_argument("--params", default="{}")
+    ap.add_argument("--pipeline", default="conj")
+    ap.add_argument("--registry", default="benchmark.reference")
+    ap.add_argument("--cutoff", type=float, default=200.0, help="pipeline low-pass, Hz (band top)")
+    ap.add_argument("--band", nargs=2, type=float, default=[2.0, 80.0], help="proxy band, Hz")
+    ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--limit", type=int, default=0, help="use only this many windows (quick test)")
+    ap.add_argument("--out-dir", default="results")
+    args = ap.parse_args()
+
+    rows = [r for r in read_manifest(args.windows) if r["label"] in ACTIVITIES]
+    if args.limit:
+        rng = np.random.default_rng(args.seed)
+        rows = list(rng.choice(rows, size=min(args.limit, len(rows)), replace=False))
+    methods, _ = load_registry(args.registry)
+    params = json.loads(args.params)
+    method = methods[args.method](**params)
+
+    print(f"{args.method} on {args.pipeline}: {len(rows)} windows", flush=True)
+    X, E, t_med = process(rows, method, args.pipeline, args.cutoff, tuple(args.band))
+    y = np.array([r["label"] for r in rows])
+    cls = classify(X, y, rows, args.seed)
+    prox = proxy(rows, E)
+
+    tag = dict(method=args.method, params_json=json.dumps(params, sort_keys=True), pipeline=args.pipeline,
+               seed=args.seed, runtime_ms_median=round(t_med, 3))
+    append_csv(Path(args.out_dir) / "classifier.csv", [{**tag, **c} for c in cls])
+    append_csv(Path(args.out_dir) / "proxy.csv", [{**tag, **p} for p in prox])
+
+    for c in cls:
+        print(f"  {c['split_type']:22s} {c['fold']:16s} acc {c['accuracy']:.3f}  macro-F1 {c['macro_f1']:.3f}  "
+              f"(train {c['n_train']}, test {c['n_test']})")
+    lopo = [c["macro_f1"] for c in cls if c["split_type"] == "leave_one_person_out"]
+    if lopo:
+        print(f"  mean macro-F1, leave one person out: {np.mean(lopo):.3f}")
+    if prox:
+        print(f"  motion vs still (median over recordings): {np.median([p['motion_vs_still'] for p in prox]):.2f}x")
+
+
+if __name__ == "__main__":
+    main()
