@@ -42,6 +42,7 @@ phase_model_study/
   tools/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
     fetch_operanet.py      downloads single OPERAnet recordings from figshare
+    export_operanet_windows.py  cuts recordings into 2 s window files for the benchmark (K4)
   docs/
     GIT_WORKFLOW.md      how we push without clashing
   data/                  OPERAnet .mat files go here (not committed, too large)
