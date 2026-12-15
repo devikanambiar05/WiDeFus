@@ -19,6 +19,8 @@ Features (per window, from the method output est, shape (T, M), at 500 Hz):
   log energy in 6 bands (1-5, 5-10, 10-20, 20-40, 40-80, 80-200 Hz, summed over subcarriers),
   log total variance, spectral centroid, dominant frequency, variation of energy over 0.25 s
   frames, share of variance in the first principal component across subcarriers.
+Feature set v2 (default): the log energies are taken relative to their recording's median (all
+windows, no labels), and the forest weights classes evenly. v1 is the raw version of the first run.
 
 Run from phase_model_study/:
     python -m benchmark.classifier --windows ~/research/data/operanet_windows/manifest.csv \\
@@ -106,13 +108,33 @@ def folds(rows):
             yield "cross_room", f"room{a}_to_room{b}", rooms == a, rooms == b
 
 
-def classify(X, y, rows, seed=0):
+LEVEL_COLS = list(range(len(BANDS) + 1))      # the log-energy features (6 bands + total variance)
+
+
+def normalise_per_recording(X, rows):
+    """Feature set v2: subtract each recording's median from the log-energy features.
+
+    Every room and every link has its own overall signal level, so absolute energies tell the
+    classifier which room a window came from rather than what the person did. Using the median of
+    all windows of the recording (no labels used) removes that level. Same for every method."""
+    X = X.copy()
+    recs = np.array([r["recording"] for r in rows])
+    for rec in np.unique(recs):
+        m = recs == rec
+        X[np.ix_(m, LEVEL_COLS)] -= np.median(X[np.ix_(m, LEVEL_COLS)], axis=0)
+    return X
+
+
+def classify(X, y, rows, seed=0, feature_set="v2"):
+    if feature_set == "v2":
+        X = normalise_per_recording(X, rows)
     out = []
     for kind, name, tr, te in folds(rows):
-        clf = RandomForestClassifier(n_estimators=300, random_state=seed, n_jobs=-1)
+        clf = RandomForestClassifier(n_estimators=300, random_state=seed, n_jobs=-1,
+                                     class_weight="balanced" if feature_set == "v2" else None)
         clf.fit(X[tr], y[tr])
         pred = clf.predict(X[te])
-        out.append(dict(split_type=kind, fold=name, n_train=int(tr.sum()), n_test=int(te.sum()),
+        out.append(dict(feature_set=feature_set, split_type=kind, fold=name, n_train=int(tr.sum()), n_test=int(te.sum()),
                         accuracy=accuracy_score(y[te], pred),
                         macro_f1=f1_score(y[te], pred, average="macro", labels=np.unique(y[te]), zero_division=0)))
     return out
@@ -131,16 +153,20 @@ def proxy(rows, E):
 
 
 def append_csv(path, rows):
+    """Append rows; if the columns changed since the file was made, rewrite it with all columns."""
     if not rows:
         return
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
-    new = not path.exists()
-    with open(path, "a", newline="") as fh:
-        w = csv.DictWriter(fh, fieldnames=list(rows[0].keys()))
-        if new:
-            w.writeheader()
-        w.writerows(rows)
+    old = list(csv.DictReader(open(path))) if path.exists() else []
+    fields = list(old[0].keys()) if old else []
+    for k in rows[0]:
+        if k not in fields:
+            fields.append(k)
+    with open(path, "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=fields, restval="")
+        w.writeheader()
+        w.writerows(old + rows)
 
 
 def main():
@@ -153,6 +179,8 @@ def main():
     ap.add_argument("--cutoff", type=float, default=200.0, help="pipeline low-pass, Hz (band top)")
     ap.add_argument("--band", nargs=2, type=float, default=[2.0, 80.0], help="proxy band, Hz")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--features", choices=["v1", "v2"], default="v2",
+                    help="v1: raw features (first baseline run); v2: per-recording level removed, balanced classes")
     ap.add_argument("--limit", type=int, default=0, help="use only this many windows (quick test)")
     ap.add_argument("--out-dir", default="results")
     args = ap.parse_args()
@@ -168,7 +196,7 @@ def main():
     print(f"{args.method} on {args.pipeline}: {len(rows)} windows", flush=True)
     X, E, t_med = process(rows, method, args.pipeline, args.cutoff, tuple(args.band))
     y = np.array([r["label"] for r in rows])
-    cls = classify(X, y, rows, args.seed)
+    cls = classify(X, y, rows, args.seed, args.features)
     prox = proxy(rows, E)
 
     tag = dict(method=args.method, params_json=json.dumps(params, sort_keys=True), pipeline=args.pipeline,
