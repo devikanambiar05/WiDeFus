@@ -35,3 +35,12 @@ bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp056,One,2,0.51
 bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp058,Two,2,3.842900211231946
 bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp059,Six,2,4.039823973774617
 bandpass,"{""f_hi"": 200, ""f_lo"": 60}",conj,0,1.794,wificsi1_exp060,Three,2,3.994279213243464
+identity,{},conj,0,0.02,wificsi1_exp018,Three,1,10.216105852058586
+identity,{},conj,0,0.02,wificsi1_exp029,Three,1,0.5959865843792623
+identity,{},conj,0,0.02,wificsi1_exp030,One,1,9.702014784791793
+identity,{},conj,0,0.02,wificsi1_exp031,Six,1,1.5661706065611147
+identity,{},conj,0,0.02,wificsi1_exp032,Two,1,1.7916061092326094
+identity,{},conj,0,0.02,wificsi1_exp056,One,2,1.1283826794725655
+identity,{},conj,0,0.02,wificsi1_exp058,Two,2,17.009444105195463
+identity,{},conj,0,0.02,wificsi1_exp059,Six,2,17.410954600242615
+identity,{},conj,0,0.02,wificsi1_exp060,Three,2,15.02010096157539

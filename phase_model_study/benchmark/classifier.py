@@ -179,6 +179,8 @@ def main():
     ap.add_argument("--cutoff", type=float, default=200.0, help="pipeline low-pass, Hz (band top)")
     ap.add_argument("--band", nargs=2, type=float, default=[2.0, 80.0], help="proxy band, Hz")
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--seeds", type=int, nargs="*", default=None,
+                    help="several forest seeds on the same features (features are computed once)")
     ap.add_argument("--features", choices=["v1", "v2"], default="v2",
                     help="v1: raw features (first baseline run); v2: per-recording level removed, balanced classes")
     ap.add_argument("--limit", type=int, default=0, help="use only this many windows (quick test)")
@@ -196,13 +198,21 @@ def main():
     print(f"{args.method} on {args.pipeline}: {len(rows)} windows", flush=True)
     X, E, t_med = process(rows, method, args.pipeline, args.cutoff, tuple(args.band))
     y = np.array([r["label"] for r in rows])
-    cls = classify(X, y, rows, args.seed, args.features)
     prox = proxy(rows, E)
-
-    tag = dict(method=args.method, params_json=json.dumps(params, sort_keys=True), pipeline=args.pipeline,
-               seed=args.seed, runtime_ms_median=round(t_med, 3))
-    append_csv(Path(args.out_dir) / "classifier.csv", [{**tag, **c} for c in cls])
-    append_csv(Path(args.out_dir) / "proxy.csv", [{**tag, **p} for p in prox])
+    seeds = args.seeds if args.seeds else [args.seed]
+    base = dict(method=args.method, params_json=json.dumps(params, sort_keys=True), pipeline=args.pipeline,
+                runtime_ms_median=round(t_med, 3))
+    all_cls = []
+    for sd in seeds:
+        cls = classify(X, y, rows, sd, args.features)
+        append_csv(Path(args.out_dir) / "classifier.csv", [{**base, "seed": sd, **c} for c in cls])
+        all_cls.append(cls)
+    append_csv(Path(args.out_dir) / "proxy.csv", [{**base, "seed": seeds[0], **p} for p in prox])
+    if len(seeds) > 1:
+        means = [np.mean([c["macro_f1"] for c in cls if c["split_type"] == "leave_one_person_out"]) for cls in all_cls]
+        print(f"  seeds {seeds}: leave-one-person-out mean macro-F1 per seed {np.round(means, 3).tolist()}, "
+              f"spread (max - min) {max(means) - min(means):.3f}")
+    cls = all_cls[0]
 
     for c in cls:
         print(f"  {c['split_type']:22s} {c['fold']:16s} acc {c['accuracy']:.3f}  macro-F1 {c['macro_f1']:.3f}  "
