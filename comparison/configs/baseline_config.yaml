@@ -1,0 +1,4 @@
+butterworth_bandpass:
+  f_lo_hz: 1.0
+  f_hi_hz: 200.0
+  order: 4
