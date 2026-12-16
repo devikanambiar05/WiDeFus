@@ -1,0 +1,7 @@
+# Devika's butterworth_bandpass. Ranges from her methods guide (4.1): order 4, low edge about
+# 0.5 to 5 Hz, high edge 20 Hz up to below half the sampling rate. Her code also requires
+# f_hi_hz < 0.9 x fs/2 = 225 Hz at 500 Hz.
+f_lo_hz: {type: float, low: 0.5, high: 5, log: true}
+f_hi_hz: {type: float, low: 20, high: 220}
+order: {type: choice, values: [4]}
+constraints: ["f_lo_hz < f_hi_hz"]

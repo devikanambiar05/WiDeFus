@@ -43,6 +43,7 @@ phase_model_study/
     stats.py             tables, intervals, Holm-corrected tests, tie rules (T15)
   tests/                 python -m pytest -q tests
   configs/search_spaces/ one search-space file per method for the tuner
+  vendor/                copies of Devika's methods (comparison/methods), use --registry vendor.comparison_registry
   tools/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
     fetch_operanet.py      downloads single OPERAnet recordings from figshare
