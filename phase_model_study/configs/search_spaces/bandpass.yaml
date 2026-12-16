@@ -1,0 +1,5 @@
+# Test stand-in only (benchmark/reference.py BandpassMethod). Devika's methods get their own files.
+f_lo: {type: float, low: 0.5, high: 5, log: true}
+f_hi: {type: float, low: 20, high: 200}
+order: {type: choice, values: [2, 4, 6]}
+constraints: ["f_lo < f_hi"]

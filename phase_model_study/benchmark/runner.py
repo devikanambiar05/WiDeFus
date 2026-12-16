@@ -2,7 +2,9 @@
 Benchmark runner (task K2, Contract v1): pipeline -> method -> scores -> results.csv.
 
 For every window file (.npz, Contract v1 fields) it
-  1. turns the CSI into the method's input with the chosen pipeline  (theta = pipeline(csi, fs)),
+  1. turns the CSI into the method's input with the chosen pipeline
+     (benchmark/pipelines.py: paper, conj, conj_static_removed or amplitude; low-pass at --cutoff,
+     default 200 Hz as in the ranking rule; real windows with packet times are brought to 500 Hz),
   2. runs the method                                                   (est = method.extract_human(theta, fs)),
   3. scores est against the target theta_clean_<pipeline>  (or true_hp_path_delta with --target purity),
   4. writes one row per window to results.csv, with the Contract v1 columns.
@@ -10,10 +12,12 @@ For every window file (.npz, Contract v1 fields) it
 Real windows (is_real) have no target: they get a row with empty scores and are scored later by
 the classifier.
 
-Methods and pipelines come from a registry module that has METHODS and PIPELINES dicts
-(name -> class / function). The default, benchmark.reference, only holds test stand-ins
-(identity, bandpass, conj). Devika's registry is used once copied in, e.g.
---registry vendor.comparison_registry
+The target theta_clean_<pipeline> in a window file must have been made with the same pipeline
+and the same cutoff, from the noise-free, offset-free CSI.
+
+Methods come from a registry module with a METHODS dict (name -> class). The default,
+benchmark.reference, only holds test stand-ins (identity, bandpass). Devika's methods are used
+through a registry that imports them, e.g. --registry vendor.comparison_registry
 
 Run from phase_model_study/:
     python -m benchmark.runner --windows path/to/manifest.csv --split val --method bandpass \\
@@ -31,11 +35,14 @@ from pathlib import Path
 import numpy as np
 
 from benchmark.metrics import nmse, inband_nmse, corr, snr_gain_db
+from benchmark.pipelines import VARIANTS, make_theta
 
 COLUMNS = ["method", "params_json", "pipeline", "mode", "motion", "snr_db", "offset_model", "ratio",
            "env_id", "window_id", "split", "round", "nmse_inband", "nmse_full", "corr",
            "snr_gain_db", "runtime_ms", "seed"]
-BAND_DEFAULT = (1.0, 80.0)
+BAND_DEFAULT = (1.0, 200.0)       # ranking rule
+CUTOFF_DEFAULT = 200.0           # pipeline low-pass, ranking rule
+FS_OUT = 500.0                   # real windows are resampled to this rate
 
 
 def list_windows(src, split=None):
@@ -61,8 +68,10 @@ def _field(path, key):
 
 
 def load_registry(name):
+    """Returns (METHODS, PIPELINES). Pipelines in a registry are ignored by the runner, which
+    always uses benchmark/pipelines.py, so every method sees exactly the same input."""
     mod = importlib.import_module(name)
-    return mod.METHODS, mod.PIPELINES
+    return mod.METHODS, getattr(mod, "PIPELINES", {})
 
 
 def _scalar(z, key, default=""):
@@ -72,10 +81,17 @@ def _scalar(z, key, default=""):
     return v.item() if v.shape == () else v
 
 
-def score_window(path, method, method_name, params, pipeline_fn, pipeline_name, band, target, round_no):
+def prepare(z, pipeline_name, cutoff_hz):
+    """Pipeline output for one window and its sample rate."""
+    fs = float(_scalar(z, "fs"))
+    t = z["t"] if bool(_scalar(z, "is_real", False)) and "t" in z.files else None
+    theta = make_theta(z["csi"], fs, pipeline_name, cutoff_hz=cutoff_hz, t=t, fs_out=FS_OUT)
+    return np.asarray(theta, dtype=float), (FS_OUT if t is not None else fs)
+
+
+def score_window(path, method, method_name, params, pipeline_name, band, target, round_no, cutoff_hz):
     with np.load(path, allow_pickle=False) as z:
-        fs = float(_scalar(z, "fs"))
-        theta = np.asarray(pipeline_fn(z["csi"], fs), dtype=float)
+        theta, fs = prepare(z, pipeline_name, cutoff_hz)
         meta = json.loads(str(_scalar(z, "meta_json", "{}")) or "{}")
         is_real = bool(_scalar(z, "is_real", False))
         key = f"theta_clean_{pipeline_name}" if target == "pipeline" else "true_hp_path_delta"
@@ -106,21 +122,21 @@ def score_window(path, method, method_name, params, pipeline_fn, pipeline_name, 
 
 
 def run(windows, method_name, params, pipeline_name, registry="benchmark.reference",
-        band=BAND_DEFAULT, target="pipeline", round_no=1, fit_windows=()):
-    methods, pipelines = load_registry(registry)
+        band=BAND_DEFAULT, target="pipeline", round_no=1, fit_windows=(), cutoff_hz=CUTOFF_DEFAULT):
+    methods, _ = load_registry(registry)
     if method_name not in methods:
         raise KeyError(f"method '{method_name}' not in {registry}: {sorted(methods)}")
-    if pipeline_name not in pipelines:
-        raise KeyError(f"pipeline '{pipeline_name}' not in {registry}: {sorted(pipelines)}")
-    method, pipeline_fn = methods[method_name](**params), pipelines[pipeline_name]
+    if pipeline_name not in VARIANTS:
+        raise KeyError(f"pipeline '{pipeline_name}' is not one of {VARIANTS}")
+    method = methods[method_name](**params)
     if fit_windows:                                   # learned methods only; others ignore fit
         thetas, fs = [], None
         for p in fit_windows:
             with np.load(p, allow_pickle=False) as z:
-                fs = float(_scalar(z, "fs"))
-                thetas.append(np.asarray(pipeline_fn(z["csi"], fs), dtype=float))
+                th, fs = prepare(z, pipeline_name, cutoff_hz)
+                thetas.append(th)
         method.fit(thetas, fs)
-    return [score_window(p, method, method_name, params, pipeline_fn, pipeline_name, band, target, round_no)
+    return [score_window(p, method, method_name, params, pipeline_name, band, target, round_no, cutoff_hz)
             for p in windows]
 
 
@@ -144,6 +160,7 @@ def main():
     ap.add_argument("--pipeline", default="conj")
     ap.add_argument("--registry", default="benchmark.reference")
     ap.add_argument("--band", nargs=2, type=float, default=list(BAND_DEFAULT), metavar=("F_LO", "F_HI"))
+    ap.add_argument("--cutoff", type=float, default=CUTOFF_DEFAULT, help="pipeline low-pass, Hz")
     ap.add_argument("--target", choices=["pipeline", "purity"], default="pipeline")
     ap.add_argument("--round", type=int, default=1)
     ap.add_argument("--fit-split", default=None, help="split used to fit learned methods, e.g. train")
@@ -155,12 +172,13 @@ def main():
         raise SystemExit("no windows found (check --windows and --split)")
     fit = list_windows(args.windows, args.fit_split) if args.fit_split else ()
     rows = run(windows, args.method, json.loads(args.params), args.pipeline, args.registry,
-               tuple(args.band), args.target, args.round, fit)
+               tuple(args.band), args.target, args.round, fit, args.cutoff)
     write_rows(rows, args.out)
-    scored = [float(r["nmse_inband"]) for r in rows if r["nmse_inband"] != ""]
+    scored = [float(r["nmse_inband"]) for r in rows
+              if r["nmse_inband"] != "" and np.isfinite(float(r["nmse_inband"]))]
     msg = f"{len(rows)} windows -> {args.out}"
     if scored:
-        msg += f"; mean in-band NMSE {np.mean(scored):.4f}"
+        msg += f"; mean in-band NMSE {np.mean(scored):.4f} over {len(scored)} scored windows"
     print(msg)
 
 

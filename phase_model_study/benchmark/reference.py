@@ -1,9 +1,9 @@
 """
 Stand-ins used only to test the runner before Devika's code is copied in.
 
-They follow Contract v1 (same method API, same pipeline output shape), so the runner works the
-same way with them as with the real methods and pipelines from comparison/. They are not the
-benchmark's methods and are never reported.
+They follow Contract v1 (same method API), so the runner works the same way with them as with
+the real methods from comparison/. They are not the benchmark's methods and are never reported.
+Pipelines live in benchmark/pipelines.py.
 """
 
 import numpy as np
@@ -40,12 +40,4 @@ class BandpassMethod:
         return sosfiltfilt(sos, np.asarray(theta, dtype=float), axis=0)
 
 
-def conj_pipeline(csi, fs):
-    """Two-antenna phase difference: P = H_rx1 conj(H_rx2), unwrap over time, first difference.
-    csi: (T, M, A) with A >= 2. Returns (T - 1, M)."""
-    P = csi[:, :, 0] * np.conj(csi[:, :, 1])
-    return np.diff(np.unwrap(np.angle(P), axis=0), axis=0)
-
-
 METHODS = {"identity": IdentityMethod, "bandpass": BandpassMethod}
-PIPELINES = {"conj": conj_pipeline}

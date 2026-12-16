@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from benchmark import metrics as M
-from benchmark.reference import conj_pipeline
+from benchmark.pipelines import make_theta
 from benchmark.runner import COLUMNS, list_windows, run, write_rows
 
 FS = 500.0
@@ -86,7 +86,7 @@ def make_windows(folder, n=3, noise=0.3, seed=0):
         p = folder / f"w{i}.npz"
         np.savez(p, csi=noisy.astype(np.complex64), fs=FS, t=t, label="walk",
                  environment_id=f"env{i}", window_id=f"w{i}", split="val", is_real=False,
-                 still_flag=False, theta_clean_conj=conj_pipeline(clean, FS),
+                 still_flag=False, theta_clean_conj=make_theta(clean, FS, "conj", cutoff_hz=200.0),
                  meta_json=json.dumps(dict(mode="physical", snr_db=20, offset_model="none",
                                            ratio=0.2, seed=i)))
         paths.append(p)

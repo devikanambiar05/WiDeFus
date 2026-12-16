@@ -36,11 +36,13 @@ phase_model_study/
   benchmark/             method benchmark tools (Contract v1)
     metrics.py           nmse, inband_nmse, corr, snr_gain_db, bandlimit (K1)
     runner.py            pipeline -> method -> scores -> results.csv (K2)
-    reference.py         test stand-ins only (identity, bandpass, conj pipeline)
+    tuner.py             random search, same budget and windows for every method (T14)
+    reference.py         test stand-ins only (identity, bandpass)
     pipelines.py         Devika's 4 pipelines mirrored, plus packet timestamps for real data
     classifier.py        real-data scores: activity classifier and motion-band proxy (K5)
     stats.py             tables, intervals, Holm-corrected tests, tie rules (T15)
   tests/                 python -m pytest -q tests
+  configs/search_spaces/ one search-space file per method for the tuner
   tools/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
     fetch_operanet.py      downloads single OPERAnet recordings from figshare
