@@ -114,6 +114,8 @@ Rule fixed before running: the claim fails if the raw spread is above 1 rad whil
 
 The claim fails on real Intel 5300 data.
 
+Update (16 Dec 2026): repeated on all 9 development recordings, persons One, Two, Three and Six (`results/exp5_all_people_log.txt`). Room 1: 247 still periods, raw 1.53 rad, cleaned 0.068 rad. Room 2: 338 still periods, raw 2.49 rad, cleaned 0.043 rad. The rule fixed before running is met in both rooms (raw above 1 rad, cleaned below 0.3 rad), pooled over the four persons. Tests B and C in the same log are the retired versions (Section 9) and are not used.
+
 ## 9. Corrections: errors we found in our own tests
 
 1. **The first amplitude estimator saturated.** sqrt(2) std/mean flattens out above a ratio of about 0.5, so a strong person would have read as weak. We replaced it with the percentile and still-segment estimator in `core/dynamic_ratio.py`, which we verified to be monotonic.
@@ -145,14 +147,14 @@ A window counts as clear motion if its excess power is at least 3 times the stil
 
 Main claims:
 * **Experiment 4:** real moving/static ratios are around 0.1 to 0.35 (median 0.16 over 4 persons, 2 rooms). Only 12 of 6943 windows (0.17%) reach 1, all from one 45 s walking stretch on one antenna; with level changes removed, none do (Section 13.1).
-* **Experiment 5 test A:** offsets do not cancel. The raw spread is 1.45 to 2.54 rad, against 0.03 to 0.05 rad after cleaning.
+* **Experiment 5 test A:** offsets do not cancel. Over 4 persons and 585 still periods, the raw spread is 1.53 rad (room 1) and 2.49 rad (room 2), against 0.068 and 0.043 rad after cleaning.
 
 Supporting results:
 * Experiments 1 to 3 (simulation) and C' (description).
 
 ## 12. Limitations
 
-* Four development persons (One, Two, Three, Six) and two rooms since 14 Dec (Experiment 5 test A still uses person One only), one dataset, one hardware type (Intel 5300).
+* Four development persons (One, Two, Three, Six) and two rooms since 14 Dec, one dataset, one hardware type (Intel 5300).
 * The simulator has a single antenna, a path model and four motion families.
 * Slow changes during motion (D) are outside our static plus moving-path model.
 * B' is only marginal.

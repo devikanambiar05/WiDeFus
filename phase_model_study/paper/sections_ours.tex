@@ -1,0 +1,130 @@
+% Kartikey's sections of the paper: the WiDeFus model, simulation evidence, real-data evidence
+% and the real-data protocol. Input this file from the shared main.tex.
+% Numbers come from phase_model_study/FINDINGS.md; each paragraph names its source section.
+% Figures are read from phase_model_study/figures/ (set \graphicspath in main.tex).
+
+\section{The phase model behind WiDeFus}
+\label{sec:model}
+
+% Source: FINDINGS.md sections 3 to 6.
+WiDeFus~\cite{widefus} treats the measured CSI phase as the sum of the phases of the
+propagation paths, with the moving person contributing its own path phase $\phi_h(t)$
+(its Eq.~(7)). A receiver does not measure a sum of phases. It measures the phase of a sum of
+complex path gains,
+\begin{equation}
+  H(t) = H_s + H_h(t), \qquad \theta(t) = \arg H(t),
+  \label{eq:sum}
+\end{equation}
+where $H_s$ collects the static paths and $H_h(t) = a_h e^{j\phi_h(t)}$ is the person's path.
+Writing $r = a_h/|H_s|$ for the moving-to-static ratio, for $r < 1$
+\begin{equation}
+  \theta(t) \approx \arg H_s + r \sin\!\big(\phi_h(t) - \arg H_s\big),
+  \label{eq:firstorder}
+\end{equation}
+so the phase increment is
+$\Delta\theta \approx \operatorname{Im}\!\big(\Delta H\, H_s^{*}\big)/|H_s|^{2}$.
+The person's own phase $\phi_h$ enters only inside a sine, scaled by $r$: the measured phase
+oscillates at the Doppler rate with amplitude $r$, instead of tracking $\phi_h$. Only when
+$r > 1$ does $\arg H$ follow $\phi_h$. Against our simulator, \eqref{eq:firstorder} matches the
+exact phase with cosine similarity 0.998, 0.978 and 0.848 at $r = 0.05$, $0.2$ and $0.5$.
+
+\textbf{Per-packet offsets.} Commodity receivers add a random phase to every packet (carrier
+and sampling frequency offsets, packet detection delay). WiDeFus assumes these cancel when
+the phase is differenced over time (its Eq.~(8)). They cancel only if they are equal in
+consecutive packets, which they are not. They are, however, shared by the antennas of one
+card, so the product $P = H_{\mathrm{rx1}} H_{\mathrm{rx2}}^{*}$ removes them.
+
+\textbf{Hermite-Gaussian coverage.} The first $K$ Hermite-Gaussian functions of scale $\sigma$
+occupy an ellipse in the time-frequency plane with semi-axes $\sigma\sqrt{2K+1}$ and
+$\sqrt{2K+1}/(2\pi\sigma)$; truncated to $K$ modes they act like a Gaussian-window
+time-frequency mask~\cite{daubechies1988}. To reach $f_{\max}$ over a window of half-length
+$T_h$ at the window centre requires $K \approx \pi f_{\max} T_h - \tfrac12$, and over the whole
+window, corners included, $K \approx 2\pi f_{\max} T_h - \tfrac12$. For a 2\,s window and the
+1 to 200\,Hz band used here this is about 630 and 1260 modes, against 1000 samples per window:
+covering human motion leaves no room for a compact representation.
+
+\textbf{The human/interference split.} WiDeFus separates human and interference coefficients
+with a group-$\ell_2$ and an $\ell_1$ penalty on the same dictionary (its Eq.~(11)). A
+physical path moves all subcarriers almost identically, so both penalties see human and
+interference paths the same way, and the penalty ratio alone decides where the signal goes.
+
+\section{Simulation evidence}
+\label{sec:sim}
+
+% Source: FINDINGS.md sections 1, 4, 5, 6.
+We implemented the WiDeFus decomposition (Eqs.~(11) to (16)) with accelerated proximal
+gradient and gave it its best case: penalties tuned in the paper's own additive-phase world
+and then frozen, $K = 20$ modes and $\sigma = 100$ samples, three randomised seeds per motion.
+The score is the cosine similarity between the recovered and the true phase increment of the
+person's path.
+
+\begin{itemize}
+  \item \textbf{Additive-phase world:} 0.986. \textbf{Physical world} \eqref{eq:sum}: 0.048,
+        with an output 1\% of the true size. Penalties chosen with the truth in the physical
+        world do no better, and the best of a sweep over 6 values of $K$, 4 of $\sigma$ and 3
+        low-pass cutoffs reaches 0.46 only for falling. A plain static-removal baseline scores
+        0.827 on the same data.
+  \item \textbf{Moving-to-static ratio.} WiDeFus recovers the person's phase only once $r$
+        exceeds about 1 (cosine 0.18 at $r = 0.56$, 0.75 at 1.1, 0.98 at 1.5), while the
+        baseline reaches 1.00 from $r \approx 0.4$ (Fig.~\ref{fig:ratio}).
+  \item \textbf{Split.} With interference that moves with the person, the share assigned to
+        interference is 0 for penalty ratios up to 1.0 and 1 from 1.1: a switch set by the
+        penalties, not by the physics.
+\end{itemize}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\columnwidth]{exp2_amplitude_ratio.png}
+  \caption{Recovery of the person's phase increment against the moving-to-static ratio
+           $r$, WiDeFus and a static-removal baseline. Real OPERAnet windows have median
+           $r = 0.16$.}
+  \label{fig:ratio}
+\end{figure}
+
+\section{Real-data evidence}
+\label{sec:real}
+
+% Source: FINDINGS.md sections 7, 8 (with its 16 Dec update), 13.1, 13.2.
+We use OPERAnet~\cite{operanet}: Intel 5300 cards~\cite{halperin2011}, $3\times 3$ antennas,
+30 subcarriers at 5.745\,GHz, about 1550 packets/s. Development data are persons One, Two,
+Three and Six in two rooms (9 recordings) and three empty-room recordings. Persons Five and
+Seven are held out and were not used for any result in this section.
+
+\textbf{The ratio is far below 1.} From amplitude alone, which per-packet offsets do not
+affect, we estimate $r$ for every 2\,s activity window against the nearest still period of the
+same recording. Over 6943 windows the median is 0.16 and the 90th percentile 0.46. Twelve
+windows (0.17\%) reach 1, all within one 45\,s walking stretch on a single antenna; with
+per-packet level normalisation all twelve fall to 0.33 to 0.59. Real rooms therefore sit in
+the regime where Section~\ref{sec:sim} shows WiDeFus cannot recover the person's phase.
+
+\textbf{Offsets do not cancel.} In 585 still periods of the four persons, the packet-to-packet
+phase difference of a single antenna, the input to the Hermite-Gaussian stage of WiDeFus,
+spreads by 1.53\,rad (room 1) and 2.49\,rad (room 2). After the two-antenna product it spreads
+by 0.068 and 0.043\,rad.
+
+\textbf{Noise floor.} In the empty rooms the two-antenna phase noise is 0.033\,rad per packet
+and the amplitude noise 2.5\% (about 32\,dB). A person standing still raises the slow wander
+within 2\,s about fifteenfold (amplitude 0.2\% to 3.4\%, phase 0.003 to 0.041\,rad). The card
+also shows level steps of about 1.2\,dB roughly ten times a minute. These numbers set the
+noise model of the simulator used in Section~\ref{sec:methods}.
+
+\section{Real-data protocol}
+\label{sec:protocol}
+
+% Source: FINDINGS.md sections 13.3 and 13.4.
+Real recordings are cut into 2\,s windows (4562 development windows). OPERAnet time stamps
+have 1\,ms resolution, about 1.5 packets per stamp, so packet times are rebuilt by a linear
+fit per stretch between gaps longer than 5\,ms; on synthetic data this reduces the timing
+error from about 1\,ms to 1\,$\mu$s. Packets are placed on an even grid only after the
+per-packet step (antenna product, phase or amplitude), then low-passed and brought to 500\,Hz:
+resampling the raw CSI first mixes packets with different offsets and leaves an error of
+about 0.8 NMSE in the two-antenna output.
+
+Real windows have no ground truth, so each method is scored by activity recognition: the same
+11 features from its output and the same random forest for every method, with one person left
+out at a time (7 classes, chance macro-F1 about 0.14). With no processing the score is 0.311.
+Changing only the forest's seed moves it by at most 0.005, while keeping only 60 to 200\,Hz
+(discarding most of the motion band) lowers it to 0.239, for every person, so the score separates useful from harmful
+processing. A method counts as better only if it gains more than 0.02 and improves at least
+three of the four persons. Scores across rooms are near chance even without processing
+(0.13 to 0.23) and are reported only.

@@ -1,0 +1,156 @@
+
+=== data/wificsi1_exp018.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1424852, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 169357, 'walk': 384823, 'sit': 177176, 'stand': 175624, 'liedown': 165609, 'standfromlie': 171676, 'bodyrotate': 180587}
+  exp_no: first='exp_018' last='exp_018' unique=1
+  person_id: first='Three' last='Three' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='18:02:21.553' last='18:17:26.299' unique=30474
+  sampling rate: 1575.5 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 30, activity windows: 676
+
+=== data/wificsi1_exp029.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1846922, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 274030, 'walk': 412911, 'liedown': 229702, 'standfromlie': 208102, 'sit': 252083, 'stand': 220148, 'bodyrotate': 249946}
+  exp_no: first='exp_029' last='exp_029' unique=1
+  person_id: first='Three' last='Three' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='12:46:20.206' last='13:06:28.179' unique=31321
+  sampling rate: 1388.4 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 48, activity windows: 976
+
+=== data/wificsi1_exp030.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1826906, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 561098, 'walk': 222817, 'bodyrotate': 393041, 'sit': 170157, 'stand': 158189, 'liedown': 158517, 'standfromlie': 163087}
+  exp_no: first='exp_030' last='exp_030' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='13:22:17.907' last='13:41:47.343' unique=30050
+  sampling rate: 1542.8 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 54, activity windows: 710
+
+=== data/wificsi1_exp031.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1771298, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 727440, 'bodyrotate': 171960, 'sit': 172101, 'stand': 172508, 'liedown': 119359, 'standfromlie': 120057, 'walk': 287873}
+  exp_no: first='exp_031' last='exp_031' unique=1
+  person_id: first='Six' last='Six' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='13:52:27.308' last='14:12:37.501' unique=30171
+  sampling rate: 1507.0 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 60, activity windows: 580
+
+=== data/wificsi1_exp032.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1600615, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 582666, 'walk': 250896, 'liedown': 124765, 'standfromlie': 124529, 'bodyrotate': 297049, 'sit': 109963, 'stand': 110747}
+  exp_no: first='exp_032' last='exp_032' unique=1
+  person_id: first='Two' last='Two' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:32:35.586' last='15:52:33.110' unique=29906
+  sampling rate: 1157.3 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 55, activity windows: 764
+
+=== data/wificsi1_exp056.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2183188, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 729727, 'walk': 435366, 'sit': 175158, 'stand': 171268, 'liedown': 128099, 'standfromlie': 127759, 'bodyrotate': 415811}
+  exp_no: first='exp_056' last='exp_056' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='10:46:25.460' last='11:10:00.643' unique=30704
+  sampling rate: 1544.8 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 86, activity windows: 792
+
+=== data/wificsi1_exp058.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2184323, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 681771, 'walk': 444016, 'sit': 209128, 'stand': 202634, 'liedown': 116628, 'standfromlie': 118979, 'bodyrotate': 411167}
+  exp_no: first='exp_058' last='exp_058' unique=1
+  person_id: first='Two' last='Two' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='11:49:13.622' last='12:12:49.181' unique=30460
+  sampling rate: 1545.5 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 83, activity windows: 813
+
+=== data/wificsi1_exp059.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2182301, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 658728, 'walk': 436477, 'sit': 203898, 'stand': 196985, 'liedown': 137042, 'standfromlie': 133580, 'bodyrotate': 415591}
+  exp_no: first='exp_059' last='exp_059' unique=1
+  person_id: first='Six' last='Six' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='12:20:04.729' last='12:43:39.646' unique=30434
+  sampling rate: 1550.1 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 85, activity windows: 819
+
+=== data/wificsi1_exp060.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2173974, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 705066, 'walk': 433526, 'sit': 178720, 'stand': 182901, 'liedown': 124724, 'standfromlie': 132567, 'bodyrotate': 416470}
+  exp_no: first='exp_060' last='exp_060' unique=1
+  person_id: first='Three' last='Three' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='12:49:40.606' last='13:13:15.444' unique=30408
+  sampling rate: 1526.2 packets/s (from clock-time timestamps)
+  low-order Hermite band edge (K=20, 2 s window): 4.5 Hz
+  still periods: 84, activity windows: 813
+
+=== A. do per-packet phase offsets cancel over time? (still periods) ===
+room 1: n=247  raw spread 1.53 rad   cleaned spread 0.068 rad   -> paper's claim FAILS
+room 2: n=338  raw spread 2.49 rad   cleaned spread 0.043 rad   -> paper's claim FAILS
+
+=== B. is the motion still recoverable after cleaning? (sanity check) ===
+room / activity               n  measured p2p (rad)  static-removed p2p  implied path speed
+room 1 / bodyrotate         865                0.82                30.0             0.12 m/s
+room 1 / liedown            456                0.57                41.1             0.17 m/s
+room 1 / sit                482                0.62                41.6             0.17 m/s
+room 1 / stand              449                0.53                47.7             0.20 m/s
+room 1 / standfromlie       447                0.49                44.6             0.19 m/s
+room 1 / walk              1007                1.29                27.0             0.11 m/s
+room 2 / bodyrotate         899                0.56                32.9             0.14 m/s
+room 2 / liedown            267                0.36                45.4             0.19 m/s
+room 2 / sit                378                0.39                36.2             0.15 m/s
+room 2 / stand              370                0.39                38.5             0.16 m/s
+room 2 / standfromlie       275                0.29                56.2             0.23 m/s
+room 2 / walk              1048                0.84                38.7             0.16 m/s
+(still periods, same measure: 0.24 rad = noise floor)
+walking overall: static-removed phase turns 5 times in 2 s -> path speed 0.13 m/s -> IMPLAUSIBLE - check data
+
+=== C. where does the motion-induced phase power sit? ===
+(low-order Hermite band = 0 to 4.5 Hz)
+room / activity               n  5-60 Hz rise  share in HG band  peak Hz
+room 1 / bodyrotate         865         15.3x              0.95      0.5
+room 1 / liedown            456          1.6x              0.94      0.5
+room 1 / sit                482          1.9x              0.95      0.5
+room 1 / stand              449          1.5x              0.95      0.5
+room 1 / standfromlie       447          1.4x              0.92      0.5
+room 1 / walk              1007         19.3x              0.96      0.5
+room 2 / bodyrotate         899          0.9x              0.94      0.5
+room 2 / liedown            267          7.1x              0.86      0.5
+room 2 / sit                378          6.7x              0.96      0.5
+room 2 / stand              370          4.3x              0.94      0.5
+room 2 / standfromlie       275          2.6x              0.82      1.0
+room 2 / walk              1048         59.7x              0.85      0.5
+walking overall: Doppler band raised 39.0x, 93% of motion power inside the Hermite band -> NOT as predicted (motion sits inside the Hermite band)
+wrote figures/exp5_real_phase.png

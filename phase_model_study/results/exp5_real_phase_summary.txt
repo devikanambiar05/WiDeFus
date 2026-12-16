@@ -1,31 +1,37 @@
 === A. do per-packet phase offsets cancel over time? (still periods) ===
-room 1: n= 50  raw spread 1.45 rad   cleaned spread 0.051 rad   -> paper's claim FAILS
-room 2: n= 86  raw spread 2.54 rad   cleaned spread 0.029 rad   -> paper's claim FAILS
+room 1: n=247  raw spread 1.53 rad   cleaned spread 0.068 rad   -> paper's claim FAILS
+room 2: n=338  raw spread 2.49 rad   cleaned spread 0.043 rad   -> paper's claim FAILS
 
 === B. is the motion still recoverable after cleaning? (sanity check) ===
 room / activity               n  measured p2p (rad)  static-removed p2p  implied path speed
-room 1 / sit                 90                0.39                56.2             0.23 m/s
-room 1 / stand               92                0.45                44.4             0.18 m/s
-room 1 / walk               166                1.29                29.3             0.12 m/s
-room 2 / bodyrotate         228                0.28                49.5             0.21 m/s
-room 2 / liedown             68                0.22                63.9             0.27 m/s
-room 2 / sit                 85                0.27                46.7             0.19 m/s
-room 2 / stand               82                0.27                45.8             0.19 m/s
-room 2 / standfromlie        69                0.20                66.2             0.27 m/s
-room 2 / walk               260                0.54                44.9             0.19 m/s
-(still periods, same measure: 0.12 rad = noise floor)
-walking overall: static-removed phase turns 6 times in 2 s -> path speed 0.16 m/s -> IMPLAUSIBLE - check data
+room 1 / bodyrotate         865                0.82                30.0             0.12 m/s
+room 1 / liedown            456                0.57                41.1             0.17 m/s
+room 1 / sit                482                0.62                41.6             0.17 m/s
+room 1 / stand              449                0.53                47.7             0.20 m/s
+room 1 / standfromlie       447                0.49                44.6             0.19 m/s
+room 1 / walk              1007                1.29                27.0             0.11 m/s
+room 2 / bodyrotate         899                0.56                32.9             0.14 m/s
+room 2 / liedown            267                0.36                45.4             0.19 m/s
+room 2 / sit                378                0.39                36.2             0.15 m/s
+room 2 / stand              370                0.39                38.5             0.16 m/s
+room 2 / standfromlie       275                0.29                56.2             0.23 m/s
+room 2 / walk              1048                0.84                38.7             0.16 m/s
+(still periods, same measure: 0.24 rad = noise floor)
+walking overall: static-removed phase turns 5 times in 2 s -> path speed 0.13 m/s -> IMPLAUSIBLE - check data
 
 === C. where does the motion-induced phase power sit? ===
 (low-order Hermite band = 0 to 4.5 Hz)
 room / activity               n  5-60 Hz rise  share in HG band  peak Hz
-room 1 / sit                 90          2.0x              0.91      0.5
-room 1 / stand               92          2.7x              0.90      0.5
-room 1 / walk               166         67.5x              0.94      0.5
-room 2 / bodyrotate         228          0.7x              0.95      0.5
-room 2 / liedown             68          1.4x              0.95      0.5
-room 2 / sit                 85          6.5x              0.94      0.5
-room 2 / stand               82          1.5x              0.88      1.0
-room 2 / standfromlie        69          0.6x              0.94      0.5
-room 2 / walk               260         63.7x              0.59      0.5
-walking overall: Doppler band raised 64.0x, 77% of motion power inside the Hermite band -> NOT as predicted (motion sits inside the Hermite band)
+room 1 / bodyrotate         865         15.3x              0.95      0.5
+room 1 / liedown            456          1.6x              0.94      0.5
+room 1 / sit                482          1.9x              0.95      0.5
+room 1 / stand              449          1.5x              0.95      0.5
+room 1 / standfromlie       447          1.4x              0.92      0.5
+room 1 / walk              1007         19.3x              0.96      0.5
+room 2 / bodyrotate         899          0.9x              0.94      0.5
+room 2 / liedown            267          7.1x              0.86      0.5
+room 2 / sit                378          6.7x              0.96      0.5
+room 2 / stand              370          4.3x              0.94      0.5
+room 2 / standfromlie       275          2.6x              0.82      1.0
+room 2 / walk              1048         59.7x              0.85      0.5
+walking overall: Doppler band raised 39.0x, 93% of motion power inside the Hermite band -> NOT as predicted (motion sits inside the Hermite band)
