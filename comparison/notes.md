@@ -1,0 +1,73 @@
+# WiDeFus Implementation Notes
+
+## 1. Session Log — 16 December 2026
+
+### 1.1 Butterworth Band-Pass Baseline (D3)
+
+Implemented the initial Butterworth band-pass filtering baseline in:
+
+- `comparison/methods/baselines.py`
+- `comparison/configs/baseline_config.yaml`
+- `comparison/tests/test_baselines.py`
+
+**Initial configuration:**
+
+| Parameter | Value |
+|---|---:|
+| Lower cutoff frequency | 1 Hz |
+| Upper cutoff frequency | 200 Hz |
+| Filter order | 4 |
+| Filter type | Butterworth band-pass |
+| Filtering method | Zero-phase (`sosfiltfilt`) |
+
+**Implementation details:**
+
+- Added `ButterworthBandpass` as a method using the existing `Method` base class.
+- Registered the method using `register_method`.
+- Implemented input validation for:
+  - Two-dimensional input (`time × subcarriers`).
+  - Real-valued and finite data.
+  - Positive sampling frequency.
+  - Valid filter frequency range.
+- Applied filtering along the time axis.
+- Kept the initial filter parameters in `baseline_config.yaml`.
+
+**Testing:**
+
+Created synthetic tests to verify:
+- Preservation of an in-band 10 Hz signal.
+- Suppression of an out-of-band 230 Hz signal.
+- Output shape consistency.
+- Rejection of an invalid frequency range.
+
+Command executed:
+
+```powershell
+python -m pytest -q comparison/tests
+```
+
+Result:
+
+```text
+12 passed in 1.42s
+```
+
+### 1.2 Git Commit
+
+Committed the implementation:
+
+```text
+a5ae460 Add Butterworth bandpass baseline
+```
+
+Files included:
+- `comparison/configs/baseline_config.yaml`
+- `comparison/methods/baselines.py`
+- `comparison/tests/test_baselines.py`
+
+### 1.3 Pending Work
+
+- Verify that commit `a5ae460` is present on the remote `main` branch.
+- Connect the YAML configuration to the benchmark runner so the baseline reads its parameters from the configuration file.
+- Tune the Butterworth baseline's lower and upper cutoff frequencies using the prescribed 50-trial budget.
+- Record subsequent experiments and their actual commands and outputs here.
