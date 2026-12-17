@@ -16,6 +16,9 @@ def test_identity_method_returns_input_unchanged():
     np.testing.assert_array_equal(result, theta)
     assert result.shape == theta.shape
 
+    result_with_aux = method.extract_human(theta, fs=500.0, aux={})
+    np.testing.assert_array_equal(result_with_aux, theta)
+
 
 def test_method_interface_is_abstract():
     with pytest.raises(TypeError):

@@ -21,7 +21,7 @@ class ButterworthBandpass(Method):
         self.f_hi_hz = float(f_hi_hz)
         self.order = int(order)
 
-    def extract_human(self, theta, fs):
+    def extract_human(self, theta, fs, aux=None):
         theta = np.asarray(theta)
 
         if theta.ndim != 2:

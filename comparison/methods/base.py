@@ -14,8 +14,11 @@ class Method(ABC):
         return self
 
     @abstractmethod
-    def extract_human(self, theta, fs):
-        """Extract the human component from theta, preserving its shape."""
+    def extract_human(self, theta, fs, aux=None):
+        """Extract the human component from theta, preserving its shape.
+
+        aux: Optional additional information required by a method.
+        """
         raise NotImplementedError
 
 
@@ -24,7 +27,7 @@ class IdentityMethod(Method):
 
     name = "identity"
 
-    def extract_human(self, theta, fs):
+    def extract_human(self, theta, fs, aux=None):
         return theta
 
 

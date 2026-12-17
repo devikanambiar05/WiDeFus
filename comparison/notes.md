@@ -71,3 +71,13 @@ Files included:
 - Connect the YAML configuration to the benchmark runner so the baseline reads its parameters from the configuration file.
 - Tune the Butterworth baseline's lower and upper cutoff frequencies using the prescribed 50-trial budget.
 - Record subsequent experiments and their actual commands and outputs here.
+
+## 17 December 2026 — Optional auxiliary argument
+
+- Updated the shared Method interface:
+  `extract_human(self, theta, fs, aux=None)`.
+- Updated IdentityMethod and ButterworthBandpass to accept the optional argument.
+- Existing calls without aux remain compatible.
+- Added an Identity test confirming that passing aux={} preserves the output.
+- Tests: `python -m pytest -q comparison/tests`
+- Result: 12 passed.
