@@ -2,8 +2,7 @@
 import numpy as np
 import pytest
 
-from comparison.methods.baselines import ButterworthBandpass
-
+from comparison.methods.baselines import ButterworthBandpass, STFTMask
 
 def estimate_amplitude(signal, frequency, fs):
     """Estimate a sine wave's amplitude using its frequency component."""
@@ -62,3 +61,119 @@ def test_butterworth_rejects_invalid_frequency_range():
 
     with pytest.raises(ValueError):
         method.extract_human(theta, fs=300)
+
+
+def test_stft_mask_preserves_signal_with_full_frequency_band():
+    fs = 500
+    t = np.arange(1000) / fs
+
+    theta = np.column_stack([
+        np.sin(2 * np.pi * 5 * t),
+        np.sin(2 * np.pi * 10 * t),
+    ])
+
+    method = STFTMask(
+        win_s=0.256,
+        overlap=0.75,
+        f_lo_hz=0.0,
+        f_hi_hz=fs / 2,
+        thr_scale=0.0,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    assert result.shape == theta.shape
+
+    nmse = np.sum((theta - result) ** 2) / np.sum(theta ** 2)
+    assert nmse < 1e-10
+
+
+
+def test_stft_mask_preserves_5hz_signal_with_noise():
+    fs = 500
+    duration = 4
+    t = np.arange(fs * duration) / fs
+
+    rng = np.random.default_rng(42)
+
+    clean_signal = np.sin(2 * np.pi * 5 * t)
+    noise = 0.2 * rng.normal(size=len(t))
+
+    theta = (clean_signal + noise).reshape(-1, 1)
+
+    method = STFTMask(
+        win_s=0.256,
+        overlap=0.75,
+        f_lo_hz=1.0,
+        f_hi_hz=20.0,
+        thr_scale=1.0,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    correlation = np.corrcoef(
+        clean_signal,
+        result[:, 0],
+    )[0, 1]
+
+    assert correlation > 0.9
+
+
+def test_stft_mask_suppresses_out_of_band_frequency():
+    fs = 500
+    duration = 4
+    t = np.arange(fs * duration) / fs
+
+    in_band = np.sin(2 * np.pi * 10 * t)
+    out_of_band = np.sin(2 * np.pi * 120 * t)
+
+    theta = (in_band + out_of_band).reshape(-1, 1)
+
+    method = STFTMask(
+        win_s=0.256,
+        overlap=0.75,
+        f_lo_hz=1.0,
+        f_hi_hz=60.0,
+        thr_scale=0.0,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    # Ignore edges to reduce boundary effects.
+    start = fs // 2
+    end = -fs // 2
+    filtered = result[start:end, 0]
+
+    in_band_amplitude = estimate_amplitude(filtered, 10, fs)
+    out_band_amplitude = estimate_amplitude(filtered, 120, fs)
+
+    assert in_band_amplitude > 0.8
+    assert out_band_amplitude < 0.1
+
+
+
+def test_stft_mask_processes_multiple_subcarriers():
+    fs = 500
+    t = np.arange(1000) / fs
+
+    theta = np.column_stack([
+        np.sin(2 * np.pi * 5 * t),
+        np.sin(2 * np.pi * 10 * t),
+        np.sin(2 * np.pi * 15 * t),
+        np.sin(2 * np.pi * 120 * t),
+    ])
+
+    method = STFTMask(
+        win_s=0.256,
+        overlap=0.75,
+        f_lo_hz=1.0,
+        f_hi_hz=60.0,
+        thr_scale=0.0,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    assert result.shape == theta.shape
+
+    for column in range(theta.shape[1]):
+        assert np.all(np.isfinite(result[:, column]))

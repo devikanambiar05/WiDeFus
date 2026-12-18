@@ -81,3 +81,68 @@ Files included:
 - Added an Identity test confirming that passing aux={} preserves the output.
 - Tests: `python -m pytest -q comparison/tests`
 - Result: 12 passed.
+
+
+## 18 December 2026 — STFT Mask Baseline (D3)
+
+### Implementation
+
+Implemented the STFT-based hard frequency and magnitude mask baseline.
+
+**Files updated:**
+- `comparison/methods/baselines.py`
+- `comparison/configs/baseline_config.yaml`
+- `comparison/tests/test_baselines.py`
+
+**Initial configuration:**
+
+| Parameter | Value |
+|---|---:|
+| Window duration | 0.256 s |
+| Overlap | 0.75 |
+| Lower frequency | 1 Hz |
+| Upper frequency | 200 Hz |
+| Threshold scale | 1.0 |
+| Window function | Hann |
+
+**Implementation details:**
+
+- Added `STFTMask` using the existing `Method` interface.
+- Registered the method using `register_method`.
+- Applied STFT to all subcarrier columns together along the time axis.
+- Calculated the median magnitude noise floor separately for each subcarrier.
+- Applied a hard binary mask using both conditions:
+  - Frequency must lie within the configured frequency range.
+  - Magnitude must exceed the scaled median noise floor.
+- Reconstructed the signal using inverse STFT.
+- Ensured the output retains the original input shape.
+- Added input and parameter validation.
+- Preserved the existing Butterworth implementation.
+
+### Testing
+
+Added four synthetic tests:
+
+1. Full-band reconstruction (NMSE < 1e-10).
+2. Preservation of a 5 Hz sine wave in noise (correlation > 0.9).
+3. Suppression of an out-of-band 120 Hz component.
+4. Multiple-subcarrier processing and output shape consistency.
+
+**Command executed:**
+
+```powershell
+python -m pytest -q comparison/tests
+```
+
+**Result:**
+
+```text
+16 passed in 1.75s
+```
+
+### Status
+
+- Butterworth baseline: implemented and tested.
+- STFT mask baseline: implemented and tested.
+- STFT hyperparameters: initial values recorded; tuning remains pending.
+- Soft/Wiener masking: deferred as specified in the implementation guide.
