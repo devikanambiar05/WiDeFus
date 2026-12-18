@@ -33,6 +33,11 @@ phase_model_study/
     operanet_loader.py   reads OPERAnet MATLAB v7.3 files without MATLAB
   experiments/           one script per experiment, each writes to results/ and figures/
     noise_profile.py     real noise numbers for Devika's simulator v2 (K3)
+    method_testbed.py    two-antenna test windows for checking our methods' ranges (not the benchmark)
+    check_our_methods.py tunes and checks every method on those windows (docs/our_methods.md)
+  methods/               our benchmark methods, in Devika's method format
+    pca_family.py        pca_denoise, robust_pca, ssa_denoise
+    registry.py          her methods and ours together: use --registry methods.registry
   benchmark/             method benchmark tools (Contract v1)
     metrics.py           nmse, inband_nmse, corr, snr_gain_db, bandlimit (K1)
     runner.py            pipeline -> method -> scores -> results.csv (K2)
@@ -42,6 +47,7 @@ phase_model_study/
     classifier.py        real-data scores: activity classifier and motion-band proxy (K5)
     stats.py             tables, intervals, Holm-corrected tests, tie rules (T15)
   tests/                 python -m pytest -q tests
+  configs/our_methods.yaml   starting settings of our methods (her format)
   configs/search_spaces/ one search-space file per method for the tuner
   vendor/                copies of Devika's methods and starting settings (comparison/methods, comparison/configs),
                          use --registry vendor.comparison_registry
@@ -51,6 +57,8 @@ phase_model_study/
     export_operanet_windows.py  cuts recordings into 2 s window files for the benchmark (K4)
   docs/
     GIT_WORKFLOW.md      how we push without clashing
+    ranking_rule.md      how winners are picked, fixed before any comparison run
+    our_methods.md       our methods, why each setting and range was chosen, check results
   data/                  OPERAnet .mat files go here (not committed, too large)
   results/               CSV and text outputs
   figures/               PNG outputs

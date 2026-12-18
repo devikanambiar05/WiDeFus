@@ -1,0 +1,7 @@
+# Our robust_pca. Methods guide 6.1: lambda multiplier 0.5 to 3, rho 1.1 to 1.6.
+# lam_scale is widened to 0.2 to 10 (log): on noisy test windows the best was about 0.7, on
+# clean ones the low-rank part only reaches "no change" near 10, so the top end lets the
+# tuner switch the method off where it cannot help. rho as in the guide (it moved the score
+# by at most 0.05; mostly it changes the speed).
+lam_scale: {type: float, low: 0.2, high: 10, log: true}
+rho: {type: float, low: 1.1, high: 1.6}

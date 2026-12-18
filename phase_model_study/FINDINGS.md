@@ -226,3 +226,14 @@ With no edge effect, cutting 20% of a window would keep about 0.8 of a still win
 Decision (made before any method was compared): the proxy now uses the central 1.6 s of each window (`benchmark/classifier.py`, PROXY_TRIM_S = 0.2). Nothing else changes. The simulation score stays on whole windows, because how a method behaves near the window ends is one of the things the benchmark tests. The classifier features stay as frozen.
 
 Timing per window on the laptop: pipeline 10.1 ms, Butterworth 1.7 ms, so 50 tuning trials on 100 windows take about a minute for a filter.
+
+## 14. Our methods: the PCA family (18 Dec 2026)
+
+`pca_denoise`, `robust_pca` and `ssa_denoise` (`methods/pca_family.py`), in Devika's method format, served with hers by `methods/registry.py`. Settings, ranges and the reasons for each are in [docs/our_methods.md](docs/our_methods.md). Three choices differ from the methods guide, each checked on our two-antenna test windows before any benchmark run:
+
+1. PCA gets a noise-floor rule (Gavish and Donoho, 2014) in place of the searched energy rule. The energy rule keeps more components when there is more noise, and lost on noisy and clean windows. The noise-floor rule beat the best fixed count on both.
+2. Robust PCA outputs the low-rank part. In theta the static channel is already gone, so the person is the low-rank part, and bursts go to the sparse part.
+3. Wider ranges where the best settings moved outside the guide's: PCA up to 16 components, the Robust PCA weight 0.2 to 10, the SSA window down to 0.02 s.
+
+On those test windows (not the benchmark), tuned with 50 trials and checked on separate windows, the in-band NMSE was: STFT mask 0.73, PCA 0.81, Robust PCA 0.84, Butterworth 0.96, SSA 0.97, doing nothing 2.85.
+

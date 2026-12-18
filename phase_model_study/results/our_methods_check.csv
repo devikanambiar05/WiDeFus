@@ -1,0 +1,7 @@
+method,params_json,nmse_tuning,nmse_check,ms_per_window
+identity,{},,2.8497,0
+butterworth_bandpass,"{""f_hi_hz"": 31.713607, ""f_lo_hz"": 3.762307, ""order"": 4}",0.9587,0.9628,2.5
+stft_mask,"{""f_hi_hz"": 33.676755, ""f_lo_hz"": 3.662253, ""overlap"": 0.75, ""thr_scale"": 0.507268, ""win_s"": 0.49042}",0.7295,0.7275,3.9
+pca_denoise,"{""drop_first"": false, ""energy"": 0.9, ""floor_scale"": 1.518094, ""n_components"": 7, ""rule"": ""noise_floor"", ""scale"": ""std""}",0.7497,0.8138,1.4
+robust_pca,"{""lam_scale"": 0.834336, ""rho"": 1.152748}",0.8355,0.8402,98.5
+ssa_denoise,"{""channels"": ""joint"", ""n_components"": 2, ""win_s"": 0.845866}",0.9502,0.9712,173.3

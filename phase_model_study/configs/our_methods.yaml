@@ -1,0 +1,19 @@
+# Starting settings of our methods (methods/pca_family.py), in the format of Devika's
+# comparison/configs/baseline_config.yaml. The tuner's first trial uses these, and settings a
+# search space leaves out keep these values. Reasons for each value: docs/our_methods.md.
+pca_denoise:
+  rule: noise_floor
+  n_components: 2
+  energy: 0.9
+  floor_scale: 1.0
+  drop_first: false
+  scale: std
+
+robust_pca:
+  lam_scale: 1.0
+  rho: 1.5
+
+ssa_denoise:
+  win_s: 0.5
+  n_components: 2
+  channels: joint
