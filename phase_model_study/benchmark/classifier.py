@@ -14,6 +14,12 @@ Real windows have no target, so NMSE cannot be used. Two scores instead:
    more motion relative to what it lets through when nobody moves. Empty-room windows
    ('background') are not used here: with nobody in the room they are quieter than a person
    standing still and would flatter every method.
+   The proxy uses the central part of each window (0.2 s cut from each end). Zero-phase filters
+   ring at the ends of a 2 s window and that ringing adds energy to still windows, which lowers the
+   proxy for reasons that have nothing to do with motion (experiments/check_bandpass_edges.py:
+   with the edges cut, a 1-200 Hz Butterworth reads 20.0x against identity 21.1x; on whole
+   windows 13.4x against 17.0x). Set once on 18 Dec 2026, before any method was compared. The
+   classifier features still use the whole window, unchanged since they were frozen.
 
 Features (per window, from the method output est, shape (T, M), at 500 Hz):
   log energy in 6 bands (1-5, 5-10, 10-20, 20-40, 40-80, 80-200 Hz, summed over subcarriers),
@@ -64,8 +70,13 @@ def features(est, fs=FS_OUT):
     return np.array(band + [np.log10(np.var(x) + 1e-12), centroid, dom, frame_var, pc1])
 
 
-def band_energy(est, fs, f_lo, f_hi):
-    x = est - est.mean(axis=0)
+PROXY_TRIM_S = 0.2   # cut from each end of a window before the proxy (see docstring)
+
+
+def band_energy(est, fs, f_lo, f_hi, trim_s=PROXY_TRIM_S):
+    n = int(round(trim_s * fs))
+    x = est[n:len(est) - n] if n and len(est) > 2 * n + 8 else est
+    x = x - x.mean(axis=0)
     p = (np.abs(np.fft.rfft(x, axis=0)) ** 2).sum(axis=1)
     f = np.fft.rfftfreq(x.shape[0], 1 / fs)
     return float(p[(f >= f_lo) & (f <= f_hi)].sum())

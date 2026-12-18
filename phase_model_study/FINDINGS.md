@@ -210,3 +210,19 @@ Check after export (conj pipeline, 40 windows per activity, energy in 2 to 80 Hz
 | v2: log energies relative to the recording's median, classes weighted evenly | 0.300 / 0.361 / 0.273 / 0.310, mean 0.311 | 0.231 | 0.130 |
 
 v2 was set once, before any method was compared, and is now frozen. Unseen-room scores are near chance even with no method applied, so cross-room results are reported but cannot separate methods. The leave-one-person-out score is the main real-data score, read against the identity baseline (0.311). Motion vs still (proxy, 2 to 80 Hz): 9.7x for identity.
+
+### 13.5 Filter ringing at window ends and the motion proxy (18 Dec 2026)
+
+Band-pass filters lowered the motion proxy on real data (identity 9.7x, 2 to 80 Hz band-pass 5.6x, 60 to 200 Hz 3.6x, full runs) although a 2 to 80 Hz band-pass should leave the 2 to 80 Hz energy almost unchanged. `experiments/check_bandpass_edges.py`, 80 still and 80 walking windows, conj pipeline, energy in 2 to 80 Hz:
+
+| Method | Proxy, whole window | Proxy, 0.2 s cut from each end | Still energy kept after the cut |
+|---|---|---|---|
+| identity | 16.96x | 21.12x | 0.63 |
+| Butterworth 1 to 200 Hz | 13.36x | 19.95x | 0.41 |
+| Butterworth 2 to 80 Hz | 14.35x | 25.69x | 0.35 |
+
+With no edge effect, cutting 20% of a window would keep about 0.8 of a still window's energy. Every output keeps less, the band-passes much less: zero-phase filtering rings at the window ends, and the ringing carries a large share of a still window's energy. With the ends cut, the 1 to 200 Hz Butterworth reads like identity (20.0x against 21.1x), as it should. Identity also keeps only 0.63, so part of the effect is already in the pipeline output (its own low-pass and resampling run on the same 2 s window). The numbers differ from the full runs because this check pools 80 windows of each class instead of taking medians per recording.
+
+Decision (made before any method was compared): the proxy now uses the central 1.6 s of each window (`benchmark/classifier.py`, PROXY_TRIM_S = 0.2). Nothing else changes. The simulation score stays on whole windows, because how a method behaves near the window ends is one of the things the benchmark tests. The classifier features stay as frozen.
+
+Timing per window on the laptop: pipeline 10.1 ms, Butterworth 1.7 ms, so 50 tuning trials on 100 windows take about a minute for a filter.

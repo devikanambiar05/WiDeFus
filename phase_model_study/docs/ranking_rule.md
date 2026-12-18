@@ -1,6 +1,6 @@
 # Ranking rule (commit before any comparison run)
 
-Date: 15 Dec 2026, updated 16 Dec 2026. Authors: Devika, Kartikey.
+Date: 15 Dec 2026, updated 16 and 18 Dec 2026. Authors: Devika, Kartikey.
 Status: draft. Becomes final when both of us have agreed and the open items at the end are settled.
 
 Nothing below changes after the first comparison run. If something has to change, we write down what changed and why, and rerun everything it affects.
@@ -34,7 +34,7 @@ Nothing below changes after the first comparison run. If something has to change
 - **Score:** the frozen classifier (`phase_model_study/benchmark/classifier.py`, feature set v2): macro-F1 with one person left out, mean over One, Two, Three, Six. Read against the identity baseline, 0.311 on the conj pipeline.
 - **Tie on real data:** a method beats another only if its mean is higher by more than 0.02 AND it is higher for at least 3 of the 4 persons. For scale: changing only the forest's random seed moves the mean by at most 0.005 (5 seeds).
 - **Cross-room** (Room 1 to 2 and back) is reported, not deciding: it is near chance (0.13 to 0.23) even with no method applied.
-- **Motion proxy** (motion vs still energy, 2 to 80 Hz) is reported, not deciding.
+- **Motion proxy** (motion vs still energy, 2 to 80 Hz, central 1.6 s of each window so filter ringing at the window ends does not count) is reported, not deciding.
 
 - **Development:** persons One, Two, Three and Six (both rooms). Also: train on Room 1, test on Room 2.
 - **Held out:** person Five (exp033, exp061) for the final numbers only. Person Seven (exp057, Room 2) as an extra unseen-person check. Nobody looks at these until Round 2.
