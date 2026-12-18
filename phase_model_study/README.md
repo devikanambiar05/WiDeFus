@@ -22,7 +22,7 @@ phase_model_study/
   FINDINGS.md            full results log, corrections and limitations
   requirements.txt
   run_sim.sh             simulation experiments (Exp 1-3 and the theory check)
-  run_real.sh            real-data experiments (Exp 4, 5, 5b) on OPERAnet files
+  run_real.sh            every real-data step on the development recordings (ratio, offsets, noise, export, classifier)
   sync_and_push.sh       pull first, check nothing outside this folder changed, then push
   core/                  shared code
     simulator.py         Devika's simulator, extended (defaults give her exact output)
@@ -77,7 +77,8 @@ bash run_sim.sh
 Real data. First get the recordings (see `data/README.md`), then:
 
 ```bash
-bash run_real.sh data/wificsi1_exp002.mat data/wificsi1_exp003.mat data/wificsi1_exp056.mat
+bash run_real.sh               # all steps, about an hour
+bash run_real.sh classifier    # or one step: ratio | offsets | noise | export | classifier
 ```
 
 Single experiments can be run on their own, for example `python -m experiments.exp4_real_ratio data/wificsi1_exp002.mat`. Each script's docstring lists its options and outputs.
