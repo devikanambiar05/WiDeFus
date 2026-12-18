@@ -67,6 +67,11 @@ def _field(path, key):
         return str(z[key]) if key in z.files else None
 
 
+def load_defaults(name):
+    """Starting settings per method from the registry (Devika's YAML), or {} if it has none."""
+    return dict(getattr(importlib.import_module(name), "DEFAULTS", {}) or {})
+
+
 def load_registry(name):
     """Returns (METHODS, PIPELINES). Pipelines in a registry are ignored by the runner, which
     always uses benchmark/pipelines.py, so every method sees exactly the same input."""
@@ -156,7 +161,8 @@ def main():
     ap.add_argument("--windows", required=True, help="manifest.csv or a folder of .npz windows")
     ap.add_argument("--split", default=None, help="only windows of this split (e.g. val)")
     ap.add_argument("--method", required=True)
-    ap.add_argument("--params", default="{}", help="method parameters as JSON")
+    ap.add_argument("--params", default=None,
+                    help="method parameters as JSON (default: the registry's starting settings, else {})")
     ap.add_argument("--pipeline", default="conj")
     ap.add_argument("--registry", default="benchmark.reference")
     ap.add_argument("--band", nargs=2, type=float, default=list(BAND_DEFAULT), metavar=("F_LO", "F_HI"))
@@ -171,7 +177,9 @@ def main():
     if not windows:
         raise SystemExit("no windows found (check --windows and --split)")
     fit = list_windows(args.windows, args.fit_split) if args.fit_split else ()
-    rows = run(windows, args.method, json.loads(args.params), args.pipeline, args.registry,
+    params = json.loads(args.params) if args.params is not None else load_defaults(args.registry).get(args.method, {})
+    print(f"{args.method} settings: {params}")
+    rows = run(windows, args.method, params, args.pipeline, args.registry,
                tuple(args.band), args.target, args.round, fit, args.cutoff)
     write_rows(rows, args.out)
     scored = [float(r["nmse_inband"]) for r in rows

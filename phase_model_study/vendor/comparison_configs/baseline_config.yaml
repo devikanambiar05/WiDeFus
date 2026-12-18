@@ -1,0 +1,13 @@
+# Copied from Devika's comparison/configs/baseline_config.yaml (commit e739b90, 18 Dec 2026).
+# Do not edit here: copy it again when hers changes. Starting settings per method.
+butterworth_bandpass:
+  f_lo_hz: 1.0
+  f_hi_hz: 200.0
+  order: 4
+
+stft_mask:
+  win_s: 0.256
+  overlap: 0.75
+  f_lo_hz: 1.0
+  f_hi_hz: 200.0
+  thr_scale: 1.0

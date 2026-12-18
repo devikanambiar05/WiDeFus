@@ -45,7 +45,7 @@ from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score
 
 from benchmark.pipelines import make_theta
-from benchmark.runner import load_registry
+from benchmark.runner import load_defaults, load_registry
 
 FS_OUT = 500.0
 BANDS = [(1, 5), (5, 10), (10, 20), (20, 40), (40, 80), (80, 200)]
@@ -184,7 +184,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--windows", required=True, help="manifest.csv of the exported real windows")
     ap.add_argument("--method", required=True)
-    ap.add_argument("--params", default="{}")
+    ap.add_argument("--params", default=None,
+                    help="method parameters as JSON (default: the registry's starting settings, else {})")
     ap.add_argument("--pipeline", default="conj")
     ap.add_argument("--registry", default="benchmark.reference")
     ap.add_argument("--cutoff", type=float, default=200.0, help="pipeline low-pass, Hz (band top)")
@@ -203,7 +204,7 @@ def main():
         rng = np.random.default_rng(args.seed)
         rows = list(rng.choice(rows, size=min(args.limit, len(rows)), replace=False))
     methods, _ = load_registry(args.registry)
-    params = json.loads(args.params)
+    params = json.loads(args.params) if args.params is not None else load_defaults(args.registry).get(args.method, {})
     method = methods[args.method](**params)
 
     print(f"{args.method} on {args.pipeline}: {len(rows)} windows", flush=True)

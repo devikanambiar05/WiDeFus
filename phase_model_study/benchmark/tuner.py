@@ -18,8 +18,9 @@ Search space file (YAML or JSON), one entry per setting:
     f_hi:  {type: float, low: 20, high: 200}
     order: {type: choice, values: [2, 4, 6]}
     constraints: ["f_lo < f_hi"]            # optional, only "a < b" and "a <= b"
-Settings not listed keep the method's own default. --start adds a first trial with given values
-(it counts toward the 50).
+Settings not listed keep the registry's starting setting (Devika's YAML), so a fixed setting such
+as overlap can simply be left out. The first trial is the registry's starting settings when it
+has them, or --start if given (it counts toward the 50).
 
 Run from phase_model_study/:
     python -m benchmark.tuner --windows path/to/manifest.csv --split val --method bandpass \\
@@ -37,7 +38,7 @@ from pathlib import Path
 import numpy as np
 
 from benchmark.metrics import bandlimit
-from benchmark.runner import BAND_DEFAULT, CUTOFF_DEFAULT, list_windows, run, write_rows
+from benchmark.runner import BAND_DEFAULT, CUTOFF_DEFAULT, list_windows, load_defaults, run, write_rows
 
 
 def load_space(path):
@@ -133,11 +134,14 @@ def score_trial(windows, method, params, pipeline, registry, band, cutoff, fit_w
 
 
 def tune(windows, method, space, constraints, pipeline="conj", registry="benchmark.reference",
-         trials=50, seed=0, start=None, band=BAND_DEFAULT, cutoff=CUTOFF_DEFAULT, fit_windows=()):
+         trials=50, seed=0, start=None, band=BAND_DEFAULT, cutoff=CUTOFF_DEFAULT, fit_windows=(),
+         base_params=None):
+    """base_params: settings used for anything the space does not list. start: first trial."""
     rng = np.random.default_rng(seed)
+    base = dict(base_params or {})
     log = []
     for i in range(trials):
-        params = dict(start) if (i == 0 and start) else sample(space, constraints, rng)
+        params = {**base, **start} if (i == 0 and start) else {**base, **sample(space, constraints, rng)}
         score, err, secs = score_trial(windows, method, params, pipeline, registry, band, cutoff, fit_windows)
         log.append(dict(trial=i, params_json=json.dumps(params, sort_keys=True), mean_nmse_inband=score,
                         n_windows=len(windows), seconds=round(secs, 2), error=err))
@@ -156,7 +160,8 @@ def main():
     ap.add_argument("--registry", default="benchmark.reference")
     ap.add_argument("--trials", type=int, default=50)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--start", default=None, help="JSON settings for the first trial")
+    ap.add_argument("--start", default=None,
+                    help="JSON settings for the first trial (default: the registry's starting settings)")
     ap.add_argument("--max-windows", type=int, default=100, help="tuning subset size (0 = all)")
     ap.add_argument("--subset-seed", type=int, default=0)
     ap.add_argument("--band", nargs=2, type=float, default=list(BAND_DEFAULT))
@@ -178,8 +183,10 @@ def main():
     print(f"{args.method} on {args.pipeline}: {len(all_windows)} windows in '{args.split}', "
           f"{len(usable)} with motion in the band, tuning on {len(sub)}, {args.trials} trials")
 
+    base = load_defaults(args.registry).get(args.method, {})
+    start = json.loads(args.start) if args.start else (base or None)
     best, log = tune(sub, args.method, space, constraints, args.pipeline, args.registry, args.trials,
-                     args.seed, json.loads(args.start) if args.start else None, band, args.cutoff, fit)
+                     args.seed, start, band, args.cutoff, fit, base)
     out = Path(args.out_dir) / "tuning"
     out.mkdir(parents=True, exist_ok=True)
     stem = f"{args.method}__{args.pipeline}"
@@ -190,6 +197,7 @@ def main():
     if not np.isfinite(best["mean_nmse_inband"]):
         raise SystemExit("every trial failed; see the trials file")
     summary = dict(method=args.method, pipeline=args.pipeline, params=json.loads(best["params_json"]),
+                   starting_settings=base, first_trial=start,
                    mean_nmse_inband_tuning=best["mean_nmse_inband"], trials=args.trials, seed=args.seed,
                    tuning_windows=[str(p) for p in sub], split=args.split, band=list(band), cutoff=args.cutoff)
     (out / f"{stem}__best.json").write_text(json.dumps(summary, indent=2))

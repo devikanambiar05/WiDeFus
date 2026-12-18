@@ -1,0 +1,10 @@
+# Devika's stft_mask. Ranges from her methods guide (4.2): window 64 to 256 samples at 500 Hz
+# (0.128 to 0.512 s), overlap about 75% (kept fixed at her 0.75), and the energy threshold.
+# Her threshold is thr_scale x the median bin magnitude of the window, so 0 keeps every bin
+# inside the band and 1 drops about half of all bins; 0 to 4 covers both ends.
+# Band edges as for the Butterworth; her code allows f_hi_hz up to fs/2 = 250 Hz.
+win_s: {type: float, low: 0.128, high: 0.512}
+thr_scale: {type: float, low: 0.0, high: 4.0}
+f_lo_hz: {type: float, low: 0.5, high: 5, log: true}
+f_hi_hz: {type: float, low: 20, high: 250}
+constraints: ["f_lo_hz < f_hi_hz"]

@@ -1,5 +1,5 @@
 """
-Copied from Devika's comparison/methods/base.py (her repo files, 16 Dec 2026). Do not edit here:
+Copied from Devika's comparison/methods/base.py (commit e739b90, 18 Dec 2026). Do not edit here:
 when her file changes, copy it again. Only change: the import of base.py is relative, so the
 copy works inside phase_model_study/.
 """
@@ -19,8 +19,11 @@ class Method(ABC):
         return self
 
     @abstractmethod
-    def extract_human(self, theta, fs):
-        """Extract the human component from theta, preserving its shape."""
+    def extract_human(self, theta, fs, aux=None):
+        """Extract the human component from theta, preserving its shape.
+
+        aux: Optional additional information required by a method.
+        """
         raise NotImplementedError
 
 
@@ -29,7 +32,7 @@ class IdentityMethod(Method):
 
     name = "identity"
 
-    def extract_human(self, theta, fs):
+    def extract_human(self, theta, fs, aux=None):
         return theta
 
 
