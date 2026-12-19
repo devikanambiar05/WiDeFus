@@ -2,7 +2,12 @@
 import numpy as np
 import pytest
 
-from comparison.methods.baselines import ButterworthBandpass, STFTMask
+from comparison.methods.baselines import (
+    ButterworthBandpass,
+    STFTMask,
+    HGProjection,
+)
+from comparison.vendor.hermite_basis import generate_hermite_basis
 
 def estimate_amplitude(signal, frequency, fs):
     """Estimate a sine wave's amplitude using its frequency component."""
@@ -177,3 +182,51 @@ def test_stft_mask_processes_multiple_subcarriers():
 
     for column in range(theta.shape[1]):
         assert np.all(np.isfinite(result[:, column]))
+
+def test_hg_projection_recovers_signal_in_basis_span():
+    fs = 100
+    T = 200
+    K = 5
+    f_max_hz = 5.0
+
+    sigma_s = np.sqrt(2 * K + 1) / (2 * np.pi * f_max_hz)
+    sigma_samples = sigma_s * fs
+
+    H = generate_hermite_basis(
+        num_samples=T,
+        num_basis=K,
+        sigma=sigma_samples,
+    )
+
+    # Construct a signal that lies exactly in the HG basis span.
+    coefficients = np.arange(1, K + 1, dtype=float).reshape(K, 1)
+    theta = H @ coefficients
+
+    method = HGProjection(K=K, f_max_hz=f_max_hz)
+    result = method.extract_human(theta, fs)
+
+    assert result.shape == theta.shape
+    assert np.allclose(result, theta, atol=1e-10)
+
+
+def test_hg_projection_preserves_multiple_subcarriers():
+    fs = 100
+    T = 200
+
+    theta = np.random.default_rng(42).normal(size=(T, 3))
+
+    method = HGProjection(K=5, f_max_hz=5.0)
+    result = method.extract_human(theta, fs)
+
+    assert result.shape == theta.shape
+    assert np.all(np.isfinite(result))
+    assert method.reach_hz == pytest.approx(5.0)
+
+
+def test_hg_projection_rejects_invalid_frequency():
+    method = HGProjection(K=5, f_max_hz=60.0)
+
+    theta = np.ones((200, 2))
+
+    with pytest.raises(ValueError):
+        method.extract_human(theta, fs=100)

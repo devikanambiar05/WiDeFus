@@ -9,3 +9,7 @@ stft_mask:
   f_lo_hz: 1.0
   f_hi_hz: 200.0
   thr_scale: 1.0
+
+hg_projection:
+  K: 60
+  f_max_hz: 20.0

@@ -146,3 +146,24 @@ python -m pytest -q comparison/tests
 - STFT mask baseline: implemented and tested.
 - STFT hyperparameters: initial values recorded; tuning remains pending.
 - Soft/Wiener masking: deferred as specified in the implementation guide.
+
+
+## HG Projection Baseline
+
+- Added `HGProjection` to `comparison/methods/baselines.py`.
+- Uses the vendored Hermite-Gaussian basis from `comparison/vendor/hermite_basis.py`.
+- Source: `decomp/hermite_basis.py`
+- Source commit: `2866d5002845c2be61f3dd47780c18071fd57bff`.
+- Parameters: `K` and `f_max_hz`.
+- Converts temporal spread from seconds to samples using the sampling frequency.
+- Uses SVD-based least-squares projection (`numpy.linalg.lstsq`).
+- Rejects invalid inputs and basis support exceeding the available window.
+- Added configuration to `comparison/configs/baseline_config.yaml`.
+
+### Verification
+
+Command: `python -m pytest comparison/tests -q`
+
+Result: `19 passed in 1.43s`
+
+Tests cover basis-span signal recovery, multiple subcarriers, and Nyquist validation.

@@ -4,6 +4,8 @@ from scipy.signal import butter, sosfiltfilt, stft, istft
 
 from comparison.methods.base import Method, register_method
 
+from comparison.vendor.hermite_basis import generate_hermite_basis
+
 
 class ButterworthBandpass(Method):
     """Zero-phase Butterworth band-pass filtering baseline."""
@@ -165,3 +167,73 @@ class STFTMask(Method):
 
 
 register_method(STFTMask)
+
+class HGProjection(Method):
+    """
+    Hermite-Gaussian projection baseline.
+
+    Projects each subcarrier's phase signal onto a Hermite-Gaussian
+    basis using SVD-based least squares.
+    """
+
+    name = "hg_projection"
+
+    def __init__(self, K=60, f_max_hz=20.0):
+        super().__init__(K=K, f_max_hz=f_max_hz)
+
+        if not isinstance(K, int) or K < 1:
+            raise ValueError("K must be a positive integer.")
+
+        if not np.isfinite(f_max_hz) or f_max_hz <= 0:
+            raise ValueError("f_max_hz must be positive and finite.")
+
+        self.K = K
+        self.f_max_hz = float(f_max_hz)
+        self.reach_hz = None
+
+    def extract_human(self, theta, fs, aux=None):
+        theta = np.asarray(theta, dtype=float)
+
+        if theta.ndim != 2 or theta.shape[0] < 2:
+            raise ValueError("theta must have shape (T, M), with T >= 2.")
+
+        if not np.all(np.isfinite(theta)):
+            raise ValueError("theta must contain only finite values.")
+
+        if not np.isfinite(fs) or fs <= 0:
+            raise ValueError("fs must be positive and finite.")
+
+        if self.f_max_hz >= fs / 2:
+            raise ValueError("f_max_hz must be below the Nyquist frequency.")
+
+        T = theta.shape[0]
+
+        # Convert the guide's temporal spread from seconds to samples.
+        sigma_s = np.sqrt(2 * self.K + 1) / (
+            2 * np.pi * self.f_max_hz
+        )
+        sigma_samples = sigma_s * fs
+
+        # Reject a basis whose support exceeds the half-window.
+        if np.sqrt(2 * self.K + 1) * sigma_samples > T / 2:
+            raise ValueError(
+                "HG basis support exceeds the available time window."
+            )
+
+        self.reach_hz = np.sqrt(2 * self.K + 1) * fs / (
+            2 * np.pi * sigma_samples
+        )
+
+        H = generate_hermite_basis(
+            num_samples=T,
+            num_basis=self.K,
+            sigma=sigma_samples,
+        )
+
+        # SVD-based least-squares solution for all subcarriers.
+        coefficients, _, _, _ = np.linalg.lstsq(H, theta, rcond=None)
+
+        return H @ coefficients
+
+
+register_method(HGProjection)
