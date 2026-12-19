@@ -5,7 +5,9 @@
 #   - the energy rule is left out (it stays in the code, at 0.9): it lost to a fixed count on
 #     noisy and on clean windows, because more noise makes it keep more components. In its
 #     place, the noise-floor rule, which adapts the other way and won on both.
-#   - floor_scale 0.6 to 2.5 around the published value 1 (best seen: 1.0 clean, 1.5 noisy).
+#   - floor_scale 0.8 to 2.5 around the published value 1 (best seen: 1.0 clean, 1.5 noisy).
+#     Below 0.8 the floor lets noise through: every trial under 0.75 scored 2.0 to 2.8 on noisy
+#     windows, and clean windows were no better (0.241 at 0.8, 0.239 at 1.0).
 #   - scale: dividing each subcarrier by its spread helped on noisy windows (0.98 vs 1.17).
 #   - drop_first is left out (stays false): on the conj pipeline the common offsets are
 #     already cancelled, so the first component is the person's strongest part, and dropping
@@ -13,5 +15,5 @@
 #     so searching it would only spend trials.
 rule: {type: choice, values: [count, noise_floor]}
 n_components: {type: int, low: 1, high: 16, log: true}
-floor_scale: {type: float, low: 0.6, high: 2.5, log: true}
+floor_scale: {type: float, low: 0.8, high: 2.5, log: true}
 scale: {type: choice, values: [none, std]}

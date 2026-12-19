@@ -35,6 +35,7 @@ phase_model_study/
     noise_profile.py     real noise numbers for Devika's simulator v2 (K3)
     method_testbed.py    two-antenna test windows for checking our methods' ranges (not the benchmark)
     check_our_methods.py tunes and checks every method on those windows (docs/our_methods.md)
+    check_real_smoke.py  do all methods run on real windows, and how fast? (no scores)
   methods/               our benchmark methods, in Devika's method format
     pca_family.py        pca_denoise, robust_pca, ssa_denoise
     registry.py          her methods and ours together: use --registry methods.registry

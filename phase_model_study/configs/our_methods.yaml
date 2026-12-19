@@ -11,7 +11,6 @@ pca_denoise:
 
 robust_pca:
   lam_scale: 1.0
-  rho: 1.5
 
 ssa_denoise:
   win_s: 0.5

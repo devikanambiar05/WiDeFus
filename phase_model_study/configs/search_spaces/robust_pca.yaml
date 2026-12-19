@@ -1,7 +1,9 @@
 # Our robust_pca. Methods guide 6.1: lambda multiplier 0.5 to 3, rho 1.1 to 1.6.
-# lam_scale is widened to 0.2 to 10 (log): on noisy test windows the best was about 0.7, on
-# clean ones the low-rank part only reaches "no change" near 10, so the top end lets the
-# tuner switch the method off where it cannot help. rho as in the guide (it moved the score
-# by at most 0.05; mostly it changes the speed).
-lam_scale: {type: float, low: 0.2, high: 10, log: true}
-rho: {type: float, low: 1.1, high: 1.6}
+# Checked on two-antenna test windows with a solver that reaches the optimum (docs/our_methods.md):
+#   - lam_scale 0.4 to 10 (log). Noisy windows: best near 0.85 (0.825); below 0.5 the output
+#     is almost all zeros (0.998 at 0.3). Clean windows: the score keeps improving up to 10,
+#     where the low-rank part is the input itself (0.302 against 0.299 for no method), so the
+#     top end lets the tuner switch the method off where it cannot help.
+#   - rho is not searched and no longer exists: it set how fast the old solver's penalty grew,
+#     and with a solver that stops only at the optimum it changes the speed, not the answer.
+lam_scale: {type: float, low: 0.4, high: 10, log: true}

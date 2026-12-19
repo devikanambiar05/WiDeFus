@@ -229,11 +229,15 @@ Timing per window on the laptop: pipeline 10.1 ms, Butterworth 1.7 ms, so 50 tun
 
 ## 14. Our methods: the PCA family (18 Dec 2026)
 
-`pca_denoise`, `robust_pca` and `ssa_denoise` (`methods/pca_family.py`), in Devika's method format, served with hers by `methods/registry.py`. Settings, ranges and the reasons for each are in [docs/our_methods.md](docs/our_methods.md). Three choices differ from the methods guide, each checked on our two-antenna test windows before any benchmark run:
+`pca_denoise`, `robust_pca` and `ssa_denoise` (`methods/pca_family.py`), in Devika's method format, served with hers by `methods/registry.py`. Settings, ranges and the reasons for each are in [docs/our_methods.md](docs/our_methods.md). Choices that differ from the methods guide, each checked on our two-antenna test windows before any benchmark run:
 
 1. PCA gets a noise-floor rule (Gavish and Donoho, 2014) in place of the searched energy rule. The energy rule keeps more components when there is more noise, and lost on noisy and clean windows. The noise-floor rule beat the best fixed count on both.
-2. Robust PCA outputs the low-rank part. In theta the static channel is already gone, so the person is the low-rank part, and bursts go to the sparse part.
-3. Wider ranges where the best settings moved outside the guide's: PCA up to 16 components, the Robust PCA weight 0.2 to 10, the SSA window down to 0.02 s.
+2. Robust PCA outputs the low-rank part, computed from theta itself. In theta the static channel is already gone, so the person is the low-rank part, and bursts go to the sparse part. The sparse part, and rebuilding the phase first, both lost on noisy and clean windows.
+3. Robust PCA is solved by alternating directions that stop only at the optimum, and the guide's rho is gone (see 14.1).
+4. Ranges moved where the best settings fell outside the guide's: PCA up to 16 components, the Robust PCA weight 0.4 to 10, the SSA window down to 0.05 s. Range ends that only gave zeros or the input unchanged were cut after the first check.
 
-On those test windows (not the benchmark), tuned with 50 trials and checked on separate windows, the in-band NMSE was: STFT mask 0.73, PCA 0.81, Robust PCA 0.84, Butterworth 0.96, SSA 0.97, doing nothing 2.85.
+On those test windows (not the benchmark), tuned with 50 trials and checked on separate windows, the in-band NMSE was: STFT mask 0.73, Robust PCA 0.81, PCA 0.81, Butterworth 0.96, SSA 0.96, doing nothing 2.85.
 
+### 14.1 Correction: the first Robust PCA solver stopped early
+
+Found when Kartikey reran the check on his laptop: the scores matched ours to 4 decimals, but in the trial log Robust PCA's score moved a lot with rho, a solver setting (0.86 at rho 1.2, 1.21 at rho 1.5, near λ = 1). The inexact augmented Lagrangian method stopped as soon as L + S added up to X, which with rho 1.5 happened after 20 to 40 iterations while the split was still far from the optimum (one window: objective 89.8 against 87.4, in-band NMSE 5.4 against 1.8). So tuning rho was tuning how early the solver stopped. Replaced by a fixed-penalty solver that also requires the dual residual to be small; it matched solves run far past convergence to 0.0002 in NMSE on our test windows, and a test now checks it against such a solve. With the faulty solver, Robust PCA had scored 0.84; correctly solved and retuned, 0.81. No other method was affected, and no benchmark run had used it.

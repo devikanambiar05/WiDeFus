@@ -1,9 +1,12 @@
 # Our ssa_denoise. Methods guide 7: window T/4 to T/2 (0.5 to 1 s), tune the number of
-# components. The window is widened down to 0.02 s (log): clean test windows did best with
-# short windows (0.01 to 0.05 s) and many components, noisy ones with 0.5 to 1 s and 1 or 2.
-# n_components 1 to 64 (log), capped at the window length by the method.
+# components. Checked on two-antenna test windows (docs/our_methods.md):
+#   - window widened down to 0.05 s (log): clean windows did best with short windows and many
+#     components (0.309 at 0.05 s and 16), noisy ones with 0.5 to 1 s and 1 or 2.
+#   - n_components 1 to 32 (log). A count at or above the window length (in samples) returns
+#     the input unchanged; with these two ranges that can only happen in a tiny corner. A first
+#     run with 0.02 s and up to 64 spent 8 of its 50 trials there.
 # channels: per subcarrier ("each", the classic method) or shared patterns ("joint").
 # Cost: "each" at 1 s takes about 1.1 s per window; "joint" about 0.2 s.
-win_s: {type: float, low: 0.02, high: 1.0, log: true}
-n_components: {type: int, low: 1, high: 64, log: true}
+win_s: {type: float, low: 0.05, high: 1.0, log: true}
+n_components: {type: int, low: 1, high: 32, log: true}
 channels: {type: choice, values: [each, joint]}

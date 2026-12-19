@@ -7,7 +7,7 @@ Steps: make 48 tuning windows (seed 0) and 48 separate check windows (seed 1, ot
 every method with the real tuner (50 trials, same windows, same seed), then score each winner on
 the check windows. A winner sitting at the edge of its range would mean the range is too narrow.
 
-    python -m experiments.check_our_methods            # about 10 minutes, mostly SSA
+    python -m experiments.check_our_methods            # about 20 minutes, mostly Robust PCA and SSA
 Writes results/our_methods_check.csv and prints the table.
 """
 

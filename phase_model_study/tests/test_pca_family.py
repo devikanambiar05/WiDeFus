@@ -9,7 +9,7 @@ import yaml
 
 from benchmark.runner import load_defaults, run
 from benchmark.tuner import load_space, tune
-from methods.pca_family import PCADenoise, RobustPCA, SSADenoise, noise_floor, rpca_ialm
+from methods.pca_family import PCADenoise, RobustPCA, SSADenoise, _soft, _svt, noise_floor, rpca_pcp
 from methods.registry import DEFAULTS, METHODS, OURS
 from tests.test_benchmark import make_windows
 from vendor.comparison_registry import METHODS as HER_METHODS
@@ -110,10 +110,50 @@ def test_rpca_splits_low_rank_and_sparse():
     spikes = np.zeros_like(low)
     idx = rng.random(low.shape) < 0.05
     spikes[idx] = rng.choice([-10.0, 10.0], idx.sum())
-    l_hat, s_hat, its = rpca_ialm(low + spikes, 1 / np.sqrt(200))
-    assert its < 1000
+    l_hat, s_hat, its, ok = rpca_pcp(low + spikes, 1 / np.sqrt(200))
+    assert ok and its < 5000
     assert np.linalg.norm(low + spikes - l_hat - s_hat) / np.linalg.norm(low + spikes) < 1e-6
-    assert _nmse(l_hat, low) < 1e-5 and _nmse(s_hat, spikes) < 1e-5
+    assert _nmse(l_hat, low) < 1e-4 and _nmse(s_hat, spikes) < 1e-4
+
+
+def _pcp_reference(x, lam, iters=4000):
+    """Fixed-penalty alternating directions run far past convergence."""
+    mu = x.size / (4 * np.abs(x).sum())
+    s = np.zeros_like(x)
+    y = np.zeros_like(x)
+    for _ in range(iters):
+        low = _svt(x - s + y / mu, 1 / mu)
+        s = _soft(x - low + y / mu, lam / mu)
+        y += mu * (x - low - s)
+    return low, s
+
+
+def _pcp_objective(low, s, lam):
+    return np.linalg.svd(low, compute_uv=False).sum() + lam * np.abs(s).sum()
+
+
+@pytest.mark.parametrize("lam_scale", [0.5, 1.0, 2.0])
+def test_rpca_reaches_the_optimum_on_noisy_low_rank_data(lam_scale):
+    """Noise, not just spikes: the case where a solver that stops on L + S = x alone stopped
+    early (inexact ALM at rho 1.5 gave objective 89.8 against the optimum 87.4)."""
+    rng = np.random.default_rng(14)
+    x = rng.standard_normal((400, 2)) @ rng.standard_normal((2, 30)) * 0.3 + rng.standard_normal((400, 30))
+    lam = lam_scale / np.sqrt(400)
+    low, s, _, ok = rpca_pcp(x, lam)
+    ref_low, ref_s = _pcp_reference(x, lam)
+    assert ok
+    assert abs(_pcp_objective(low, s, lam) / _pcp_objective(ref_low, ref_s, lam) - 1) < 1e-6
+    assert _nmse(low, ref_low) < 1e-2 if np.linalg.norm(ref_low) > 0 else np.linalg.norm(low) < 1e-6
+
+
+def test_svt_matches_a_full_svd():
+    rng = np.random.default_rng(15)
+    for shape in ((300, 30), (30, 300), (40, 40)):
+        a = rng.standard_normal(shape)
+        tau = np.linalg.svd(a, compute_uv=False)[5]
+        u, sv, vt = np.linalg.svd(a, full_matrices=False)
+        np.testing.assert_allclose(_svt(a, tau), (u * np.maximum(sv - tau, 0)) @ vt, atol=1e-10)
+        assert not np.any(_svt(a, 1e9))
 
 
 def test_rpca_removes_burst_packets_that_pca_keeps():
@@ -122,16 +162,16 @@ def test_rpca_removes_burst_packets_that_pca_keeps():
     rows = rng.choice(noisy.shape[0], 5, replace=False)
     bursty = noisy.copy()
     bursty[rows] += 15 * rng.standard_normal((5, noisy.shape[1]))     # whole packets hit
-    r = RobustPCA(lam_scale=1.0, rho=1.5)
+    r = RobustPCA(lam_scale=1.0)
     out = r.extract_human(bursty, FS)
-    assert r.iterations < 1000
+    assert r.converged
     assert _nmse(out, clean) < 0.1
     assert _nmse(_pca(n_components=1).extract_human(bursty, FS), clean) > 2 * _nmse(out, clean)
 
 
 def test_rpca_large_lambda_keeps_the_input():
     x = np.random.default_rng(9).standard_normal((400, 10))
-    np.testing.assert_allclose(RobustPCA(lam_scale=100.0, rho=1.5).extract_human(x, FS), x, atol=1e-5)
+    np.testing.assert_allclose(RobustPCA(lam_scale=100.0).extract_human(x, FS), x, atol=1e-5)
 
 
 # ---- SSA --------------------------------------------------------------------------------------
@@ -195,14 +235,14 @@ def test_bad_settings_are_refused():
     with pytest.raises(ValueError):
         _pca(scale="max")
     with pytest.raises(ValueError):
-        RobustPCA(lam_scale=0, rho=1.5)
+        RobustPCA(lam_scale=0)
     with pytest.raises(ValueError):
-        RobustPCA(lam_scale=1, rho=1.0)
+        RobustPCA(lam_scale=float("inf"))
     with pytest.raises(ValueError):
         SSADenoise(win_s=0.5, n_components=2, channels="both")
     with pytest.raises(ValueError):
         SSADenoise(win_s=3.0, n_components=2, channels="each").extract_human(np.zeros((999, 2)), FS)
-    for m in (_pca(), RobustPCA(1.0, 1.5), SSADenoise(0.1, 2, "each")):
+    for m in (_pca(), RobustPCA(1.0), SSADenoise(0.1, 2, "each")):
         with pytest.raises(ValueError):
             m.extract_human(np.zeros(10), FS)
         with pytest.raises(ValueError):
