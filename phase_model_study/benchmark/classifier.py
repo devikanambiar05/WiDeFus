@@ -9,11 +9,17 @@ Real windows have no target, so NMSE cannot be used. Two scores instead:
      - leave-one-person-out over the development persons (One, Two, Three, Six)
      - room 1 -> room 2 and room 2 -> room 1
    Reported: accuracy and macro-F1 per fold.
+   Held-out mode (--heldout, final numbers only): train on all four development persons, test
+   on each held-out person (Five: heldout_final, Seven: heldout_extra). A development run refuses
+   to start if held-out windows are in its rows.
 2. Motion-band proxy. For each recording: median energy of the method's output inside the band
    during moving windows / the same during still windows ('noactivity'). Higher = the method keeps
    more motion relative to what it lets through when nobody moves. Empty-room windows
    ('background') are not used here: with nobody in the room they are quieter than a person
    standing still and would flatter every method.
+   If a method flattens the still windows completely (no energy left), the proxy reads inf and
+   still_flat gives the share of still windows that came out flat (added 19 Dec 2026; ordinary
+   values are unchanged).
    The proxy uses the central part of each window (0.2 s cut from each end). Zero-phase filters
    ring at the ends of a 2 s window and that ringing adds energy to still windows, which lowers the
    proxy for reasons that have nothing to do with motion (experiments/check_bandpass_edges.py:
@@ -51,6 +57,7 @@ FS_OUT = 500.0
 BANDS = [(1, 5), (5, 10), (10, 20), (20, 40), (40, 80), (80, 200)]
 ACTIVITIES = ["noactivity", "walk", "sit", "stand", "liedown", "standfromlie", "bodyrotate"]
 DEV_PERSONS = ["One", "Two", "Three", "Six"]
+HELDOUT_SPLITS = ("heldout_final", "heldout_extra")    # split names written by the export tool
 
 
 def features(est, fs=FS_OUT):
@@ -108,9 +115,19 @@ def process(rows, method, pipeline, cutoff_hz, band):
     return np.array(X), np.array(E), float(np.median(t_ms))
 
 
-def folds(rows):
+def folds(rows, heldout=False):
     persons = np.array([r["person"] for r in rows])
     rooms = np.array([r["room"] for r in rows])
+    splits = np.array([r.get("split", "dev") for r in rows])
+    dev = splits == "dev"
+    if heldout:
+        # train on every development window, test on one held-out person at a time
+        for sp in HELDOUT_SPLITS:
+            for p in sorted(set(persons[splits == sp])):
+                yield "heldout", f"{sp}_{p}", dev, (splits == sp) & (persons == p)
+        return
+    if not dev.all():
+        raise ValueError("held-out windows in a development run; they are scored only with --heldout")
     for p in DEV_PERSONS:
         if (persons == p).any() and (persons != p).any():
             yield "leave_one_person_out", f"test_{p}", persons != p, persons == p
@@ -136,11 +153,11 @@ def normalise_per_recording(X, rows):
     return X
 
 
-def classify(X, y, rows, seed=0, feature_set="v2"):
+def classify(X, y, rows, seed=0, feature_set="v2", heldout=False):
     if feature_set == "v2":
         X = normalise_per_recording(X, rows)
     out = []
-    for kind, name, tr, te in folds(rows):
+    for kind, name, tr, te in folds(rows, heldout):
         clf = RandomForestClassifier(n_estimators=300, random_state=seed, n_jobs=-1,
                                      class_weight="balanced" if feature_set == "v2" else None)
         clf.fit(X[tr], y[tr])
@@ -158,9 +175,33 @@ def proxy(rows, E):
         still = [E[i] for i in idx if rows[i]["label"] == "noactivity"]
         moving = [E[i] for i in idx if rows[i]["label"] not in ("noactivity", "background")]
         if still and moving:
+            mov, sti = float(np.median(moving)), float(np.median(still))
+            # A method can flatten still windows completely (PCA keeping no component). Then the
+            # ratio is not a number to compare: it reads inf, and still_flat says how many still
+            # windows came out flat. Ordinary ratios are unchanged.
+            if sti > 1e-12 * mov:
+                ratio = mov / sti
+            else:
+                ratio = float("inf") if mov > 0 else float("nan")
+            flat = float(np.mean(np.asarray(still) <= 1e-12 * mov)) if mov > 0 else float("nan")
             out.append(dict(recording=rec, person=rows[idx[0]]["person"], room=rows[idx[0]]["room"],
-                            motion_vs_still=float(np.median(moving) / max(np.median(still), 1e-12))))
+                            motion_vs_still=ratio, still_flat=flat))
     return out
+
+
+def score(rows, method, pipeline, cutoff_hz, band, seeds, feature_set="v2", heldout=False):
+    """Pipeline + method on every window, then the classifier for each seed and the proxy.
+
+    Returns (list of fold results per seed, proxy rows, median runtime in ms). In held-out mode
+    the proxy covers only the held-out recordings (the development ones are in the normal run)."""
+    X, E, t_med = process(rows, method, pipeline, cutoff_hz, band)
+    y = np.array([r["label"] for r in rows])
+    per_seed = [classify(X, y, rows, sd, feature_set, heldout) for sd in seeds]
+    keep = [i for i, r in enumerate(rows) if (r.get("split", "dev") != "dev") == heldout]
+    prox = proxy([rows[i] for i in keep], E[keep])
+    for p in prox:
+        p["windows"] = "heldout" if heldout else "dev"
+    return per_seed, prox, t_med
 
 
 def append_csv(path, rows):
@@ -196,10 +237,15 @@ def main():
     ap.add_argument("--features", choices=["v1", "v2"], default="v2",
                     help="v1: raw features (first baseline run); v2: per-recording level removed, balanced classes")
     ap.add_argument("--limit", type=int, default=0, help="use only this many windows (quick test)")
+    ap.add_argument("--heldout", action="store_true",
+                    help="final numbers only: train on the development persons, test on Five and Seven")
     ap.add_argument("--out-dir", default="results")
     args = ap.parse_args()
 
-    rows = [r for r in read_manifest(args.windows) if r["label"] in ACTIVITIES]
+    splits = ("dev",) + HELDOUT_SPLITS if args.heldout else ("dev",)
+    rows = [r for r in read_manifest(args.windows, splits) if r["label"] in ACTIVITIES]
+    if args.heldout and not any(r["split"] != "dev" for r in rows):
+        raise SystemExit("no held-out windows in the manifest: export them with --include-heldout")
     if args.limit:
         rng = np.random.default_rng(args.seed)
         rows = list(rng.choice(rows, size=min(args.limit, len(rows)), replace=False))
@@ -208,17 +254,13 @@ def main():
     method = methods[args.method](**params)
 
     print(f"{args.method} on {args.pipeline}: {len(rows)} windows", flush=True)
-    X, E, t_med = process(rows, method, args.pipeline, args.cutoff, tuple(args.band))
-    y = np.array([r["label"] for r in rows])
-    prox = proxy(rows, E)
     seeds = args.seeds if args.seeds else [args.seed]
+    all_cls, prox, t_med = score(rows, method, args.pipeline, args.cutoff, tuple(args.band), seeds,
+                                 args.features, args.heldout)
     base = dict(method=args.method, params_json=json.dumps(params, sort_keys=True), pipeline=args.pipeline,
                 runtime_ms_median=round(t_med, 3))
-    all_cls = []
-    for sd in seeds:
-        cls = classify(X, y, rows, sd, args.features)
+    for sd, cls in zip(seeds, all_cls):
         append_csv(Path(args.out_dir) / "classifier.csv", [{**base, "seed": sd, **c} for c in cls])
-        all_cls.append(cls)
     append_csv(Path(args.out_dir) / "proxy.csv", [{**base, "seed": seeds[0], **p} for p in prox])
     if len(seeds) > 1:
         means = [np.mean([c["macro_f1"] for c in cls if c["split_type"] == "leave_one_person_out"]) for cls in all_cls]

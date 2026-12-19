@@ -47,6 +47,7 @@ phase_model_study/
     pipelines.py         Devika's 4 pipelines mirrored, plus packet timestamps for real data
     classifier.py        real-data scores: activity classifier and motion-band proxy (K5)
     stats.py             tables, intervals, Holm-corrected tests, tie rules (T15)
+    round2_real.py       Round 2 on real data: finalists x 4 pipelines, then held-out persons
   tests/                 python -m pytest -q tests
   configs/our_methods.yaml   starting settings of our methods (her format)
   configs/search_spaces/ one search-space file per method for the tuner
@@ -91,6 +92,19 @@ bash run_real.sh               # all steps, about an hour
 bash run_real.sh classifier    # or one step: ratio | offsets | noise | export | classifier
 ```
 
+Round 2 on real data, once Round 1 has picked the finalists (settings are read from Round 1's
+tuning files, never retuned):
+
+```bash
+python -m benchmark.round2_real --windows ~/research/data/operanet_windows/manifest.csv \
+    --round1 results/round1 --methods <finalists> hg
+# final numbers, once, after the development run is decided (needs the held-out windows):
+python -m benchmark.round2_real --windows ~/research/data/operanet_windows/manifest.csv \
+    --round1 results/round1 --methods <finalists> hg --final
+```
+
+It skips whatever is already done, so a stopped run carries on. Tables go to `results/round2/round2_real.md`.
+
 Single experiments can be run on their own, for example `python -m experiments.exp4_real_ratio data/wificsi1_exp002.mat`. Each script's docstring lists its options and outputs.
 
 | Script | Question | Data |
@@ -105,4 +119,12 @@ Single experiments can be run on their own, for example `python -m experiments.e
 
 ## Data
 
-OPERAnet (Bocus et al., Scientific Data 2022), public under CC0 on figshare (collection 5551209). Intel 5300, 3 x 3 antennas, 30 subcarriers, about 1550 packets per second, 5.745 GHz. We used one person in two rooms: exp002 and exp003 (room 1), exp056 (room 2).
+OPERAnet (Bocus et al., Scientific Data 2022), public under CC0 on figshare (collection 5551209). Intel 5300, 3 x 3 antennas, 30 subcarriers, about 1550 packets per second, 5.745 GHz. The first checks used one person in two rooms (exp002 and exp003 in room 1, exp056 in room 2). Since then:
+
+| Use | Recordings |
+|---|---|
+| Development (One, Two, Three, Six) | room 1: exp018, exp029 (Three), exp030 (One), exp031 (Six), exp032 (Two); room 2: exp056 (One), exp058 (Two), exp059 (Six), exp060 (Three) |
+| Empty rooms | exp001, exp019 (room 1), exp055 (room 2) |
+| Held out, Round 2 final only | Five: exp033 (room 1), exp061 (room 2). Seven: exp057 (room 2) |
+
+The held-out recordings are exported only with `--include-heldout` (see `data/README.md`).

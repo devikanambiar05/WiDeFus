@@ -14,6 +14,9 @@ Real data (classifier.csv from benchmark/classifier.py):
   - per method: leave-one-person-out macro-F1 for each person (mean over seeds) and their mean
   - a method beats the identity baseline only if its mean is higher by more than 0.02 AND it is
     higher for at least 3 of the 4 persons
+  - Round 2: the same table for each pipeline (each against identity on that pipeline), side by
+    side, with the motion proxy (median over development recordings); held-out persons in a
+    table of their own, reported only (one person cannot meet a 3-of-4 rule)
 
 Run from phase_model_study/:
     python -m benchmark.stats --results results/results.csv --round 1 --pipeline conj
@@ -138,6 +141,74 @@ def real_table(rows, pipeline=None, baseline="identity"):
         t["beats_baseline"] = bool(t["vs_baseline"] > TIE_F1 and higher >= 3)
     table.sort(key=lambda t: -t["mean"])
     return table
+
+
+def pipeline_table(cls_rows, proxy_rows, pipelines, baseline="identity"):
+    """Round 2: every (method, params) on every pipeline. Per cell: mean leave-one-person-out
+    macro-F1, whether it beats identity on the same pipeline, and the median motion proxy over
+    the development recordings. Returns {(method, params_json): {pipeline: cell}}."""
+    out = {}
+    for pl in pipelines:
+        for t in real_table(cls_rows, pl, baseline):
+            out.setdefault((t["method"], t["params_json"]), {})[pl] = dict(
+                mean=t["mean"], beats_baseline=t["beats_baseline"],
+                vs_baseline=t.get("vs_baseline"), persons_higher=t.get("persons_higher"))
+    for (m, p), cells in out.items():
+        for pl, c in cells.items():
+            vals = [_f(r["motion_vs_still"]) for r in proxy_rows
+                    if r["method"] == m and r["params_json"] == p and r["pipeline"] == pl
+                    and r.get("windows", "") in ("", "dev")]
+            c["proxy"] = float(np.median(vals)) if vals else None
+    return out
+
+
+def heldout_table(cls_rows):
+    """Final numbers: macro-F1 and accuracy per held-out person (mean over seeds), per method,
+    params and pipeline. Reported only."""
+    per = {}
+    for r in cls_rows:
+        if r.get("split_type") != "heldout" or r.get("feature_set") != "v2":
+            continue
+        k = (r["method"], r["params_json"], r["pipeline"], r["fold"])
+        per.setdefault(k, []).append((_f(r["macro_f1"]), _f(r["accuracy"])))
+    return [dict(method=m, params_json=p, pipeline=pl, fold=f,
+                 macro_f1=float(np.mean([v[0] for v in vals])), accuracy=float(np.mean([v[1] for v in vals])),
+                 seeds=len(vals))
+            for (m, p, pl, f), vals in sorted(per.items())]
+
+
+def md_pipelines(table, pipelines):
+    lines = ["Cell: mean leave-one-person-out macro-F1 / beats identity on the same pipeline "
+             "(margin > 0.02 and 3 of 4 persons) / motion proxy (median over recordings).", "",
+             "| Method | Params | " + " | ".join(pipelines) + " |",
+             "|---|---|" + "---|" * len(pipelines)]
+    for (m, p), cells in sorted(table.items(), key=lambda kv: (kv[0][0] != "identity", kv[0][0])):
+        out = []
+        for pl in pipelines:
+            c = cells.get(pl)
+            if c is None:
+                out.append("")
+                continue
+            beats = {True: "yes", False: "no"}.get(c["beats_baseline"], "baseline" if m == "identity" else "no identity row")
+            if c["proxy"] is None or np.isnan(c["proxy"]):
+                prox = ""
+            elif np.isinf(c["proxy"]):
+                prox = "inf (still windows flattened)"
+            else:
+                prox = f"{c['proxy']:.1f}x"
+            out.append(f"{c['mean']:.3f} / {beats} / {prox}")
+        lines.append(f"| {m} | `{p}` | " + " | ".join(out) + " |")
+    return "\n".join(lines) + "\n"
+
+
+def md_heldout(table):
+    lines = ["Held-out persons, reported only. Trained on One, Two, Three and Six.", "",
+             "| Method | Params | Pipeline | Test | Macro-F1 | Accuracy | Seeds |",
+             "|---|---|---|---|---|---|---|"]
+    for t in table:
+        lines.append(f"| {t['method']} | `{t['params_json']}` | {t['pipeline']} | {t['fold']} | "
+                     f"{t['macro_f1']:.3f} | {t['accuracy']:.3f} | {t['seeds']} |")
+    return "\n".join(lines) + "\n"
 
 
 def md_sim(table, n):

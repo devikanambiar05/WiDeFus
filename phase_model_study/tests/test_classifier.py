@@ -4,6 +4,7 @@ import csv
 import json
 
 import numpy as np
+import pytest
 
 from benchmark.classifier import classify, features, proxy, read_manifest, process, ACTIVITIES
 from benchmark.reference import IdentityMethod
@@ -69,3 +70,13 @@ def test_no_person_is_in_both_train_and_test(tmp_path):
             train_r = {rows[i]["room"] for i in np.flatnonzero(tr)}
             test_r = {rows[i]["room"] for i in np.flatnonzero(te)}
             assert not train_r & test_r
+
+
+def test_proxy_reads_inf_when_still_windows_are_flattened():
+    rows = [dict(recording="r", person="One", room="1", label=l) for l in ["noactivity"] * 3 + ["walk"] * 3]
+    normal = proxy(rows, np.array([1.0, 2.0, 3.0, 20.0, 40.0, 60.0]))
+    assert normal[0]["motion_vs_still"] == 20.0 and normal[0]["still_flat"] == 0.0
+    flat = proxy(rows, np.array([0.0, 1e-30, 0.0, 20.0, 40.0, 60.0]))
+    assert flat[0]["motion_vs_still"] == float("inf") and flat[0]["still_flat"] == 1.0
+    some = proxy(rows, np.array([0.0, 2.0, 3.0, 20.0, 40.0, 60.0]))
+    assert some[0]["motion_vs_still"] == 20.0 and some[0]["still_flat"] == pytest.approx(1 / 3)
