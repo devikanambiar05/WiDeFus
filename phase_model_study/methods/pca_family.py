@@ -17,6 +17,8 @@ How the settings and their search ranges were chosen: configs/search_spaces/<nam
 docs/our_methods.md.
 """
 
+import warnings
+
 import numpy as np
 
 from vendor.comparison_methods.base import Method
@@ -172,7 +174,7 @@ def _soft(a, tau):
     return np.sign(a) * np.maximum(np.abs(a) - tau, 0.0)
 
 
-def rpca_pcp(x, lam, tol_primal=1e-6, tol_dual=1e-5, max_iter=5000):
+def rpca_pcp(x, lam, tol_primal=1e-6, tol_dual=1e-5, max_iter=20000):
     """Split x into L (low rank) + S (sparse): minimise ||L||_* + lam ||S||_1 with L + S = x.
 
     Alternating directions with a fixed penalty mu = (T M) / (4 ||x||_1) (Candes, Li, Ma and
@@ -220,8 +222,10 @@ class RobustPCA(Method):
                  into S (more of the noise leaves L); larger keeps more in L.
     The guide's rho (how fast the solver's penalty grows) is gone: with a solver that stops
     only at the optimum it changes the speed, never the answer, so there is nothing to tune.
-    Fixed: tolerances 1e-6 (primal) and 1e-5 (dual), at most 5000 iterations; against a fully
-    converged solve, the in-band NMSE differed by at most 0.0002 on our test windows.
+    Fixed: tolerances 1e-6 (primal) and 1e-5 (dual), at most 20000 iterations; against a fully
+    converged solve, the in-band NMSE differed by at most 0.0002 on our test windows. Real
+    windows needed up to about 2700 iterations (20 checked). A solve that hits the limit
+    still returns its last split, with a warning, so it cannot pass unnoticed.
     """
 
     name = "robust_pca"
@@ -239,6 +243,10 @@ class RobustPCA(Method):
         mean = x.mean(axis=0, keepdims=True)
         lam = self.lam_scale / np.sqrt(max(x.shape))
         low, _, self.iterations, self.converged = rpca_pcp(x - mean, lam)
+        if not self.converged:
+            warnings.warn(f"robust_pca: no convergence in {self.iterations} iterations "
+                          f"(lam_scale {self.lam_scale}); the result is the last split.",
+                          RuntimeWarning, stacklevel=2)
         return low + mean
 
 

@@ -111,7 +111,7 @@ def test_rpca_splits_low_rank_and_sparse():
     idx = rng.random(low.shape) < 0.05
     spikes[idx] = rng.choice([-10.0, 10.0], idx.sum())
     l_hat, s_hat, its, ok = rpca_pcp(low + spikes, 1 / np.sqrt(200))
-    assert ok and its < 5000
+    assert ok and its < 20000
     assert np.linalg.norm(low + spikes - l_hat - s_hat) / np.linalg.norm(low + spikes) < 1e-6
     assert _nmse(l_hat, low) < 1e-4 and _nmse(s_hat, spikes) < 1e-4
 
@@ -283,3 +283,10 @@ def test_our_methods_run_and_tune_through_our_tools(tmp_path):
         assert json.loads(log[0]["params_json"]) == DEFAULTS[name]
         assert all(np.isfinite(r["mean_nmse_inband"]) for r in log), name
         assert best["mean_nmse_inband"] <= ident * 1.5, name
+
+
+def test_rpca_warns_when_it_does_not_converge(monkeypatch):
+    import methods.pca_family as pf
+    monkeypatch.setattr(pf, "rpca_pcp", lambda x, lam: (x, 0 * x, 20000, False))
+    with pytest.warns(RuntimeWarning, match="no convergence"):
+        RobustPCA(lam_scale=1.0).extract_human(np.ones((10, 3)) + np.arange(10)[:, None], FS)
