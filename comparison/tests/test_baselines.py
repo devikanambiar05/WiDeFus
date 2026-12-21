@@ -6,7 +6,9 @@ from comparison.methods.baselines import (
     ButterworthBandpass,
     STFTMask,
     HGProjection,
+    HGSparse,
 )
+
 from comparison.vendor.hermite_basis import generate_hermite_basis
 
 def estimate_amplitude(signal, frequency, fs):
@@ -225,6 +227,53 @@ def test_hg_projection_preserves_multiple_subcarriers():
 
 def test_hg_projection_rejects_invalid_frequency():
     method = HGProjection(K=5, f_max_hz=60.0)
+
+    theta = np.ones((200, 2))
+
+    with pytest.raises(ValueError):
+        method.extract_human(theta, fs=100)
+
+
+def test_hg_sparse_preserves_output_shape_and_finite_values():
+    fs = 100
+    T = 200
+
+    rng = np.random.default_rng(42)
+    theta = rng.normal(size=(T, 3))
+
+    method = HGSparse(
+        K=5,
+        f_max_hz=5.0,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    assert result.shape == theta.shape
+    assert np.all(np.isfinite(result))
+
+def test_hg_sparse_wiener_option_returns_valid_output():
+    fs = 100
+    T = 200
+
+    rng = np.random.default_rng(42)
+    theta = rng.normal(size=(T, 3))
+
+    method = HGSparse(
+        K=5,
+        f_max_hz=5.0,
+        wiener=True,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    assert result.shape == theta.shape
+    assert np.all(np.isfinite(result))
+
+def test_hg_sparse_rejects_invalid_frequency():
+    method = HGSparse(
+        K=5,
+        f_max_hz=60.0,
+    )
 
     theta = np.ones((200, 2))
 

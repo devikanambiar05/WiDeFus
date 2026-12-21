@@ -6,6 +6,13 @@ from comparison.methods.base import Method, register_method
 
 from comparison.vendor.hermite_basis import generate_hermite_basis
 
+from comparison.vendor.sparse_decomp import (
+    default_lambdas,
+    sparse_decompose,
+    reconstruct_hp,
+    wiener_denoise,
+)
+
 
 class ButterworthBandpass(Method):
     """Zero-phase Butterworth band-pass filtering baseline."""
@@ -187,6 +194,7 @@ class HGProjection(Method):
         if not np.isfinite(f_max_hz) or f_max_hz <= 0:
             raise ValueError("f_max_hz must be positive and finite.")
 
+
         self.K = K
         self.f_max_hz = float(f_max_hz)
         self.reach_hz = None
@@ -237,3 +245,104 @@ class HGProjection(Method):
 
 
 register_method(HGProjection)
+
+class HGSparse(Method):
+    name = "hg_sparse"
+
+    def __init__(
+        self,
+        K=60,
+        f_max_hz=20.0,
+        alpha_h=0.05,
+        alpha_d=0.05,
+        eps_rel=1e-3,
+        wiener=False,
+    ):
+        super().__init__(
+            K=K,
+            f_max_hz=f_max_hz,
+            alpha_h=alpha_h,
+            alpha_d=alpha_d,
+            eps_rel=eps_rel,
+            wiener=wiener,
+        )
+
+        if not isinstance(K, int) or K <= 0:
+            raise ValueError("K must be a positive integer")
+
+        if not np.isfinite(f_max_hz) or f_max_hz <= 0:
+            raise ValueError("f_max_hz must be positive")
+
+        if not (0 < alpha_h < 1) or not (0 < alpha_d < 1):
+            raise ValueError("alpha_h and alpha_d must be between 0 and 1")
+
+        if not np.isfinite(eps_rel) or eps_rel < 0:
+            raise ValueError("eps_rel must be non-negative")
+
+        if not isinstance(wiener, bool):
+            raise ValueError("wiener must be a boolean")
+
+        self.K = K
+        self.f_max_hz = f_max_hz
+        self.alpha_h = alpha_h
+        self.alpha_d = alpha_d
+        self.eps_rel = eps_rel
+        self.wiener = wiener
+
+    def extract_human(self, theta, fs, aux=None):
+        theta = np.asarray(theta, dtype=float)
+
+        if theta.ndim != 2 or theta.shape[0] < 2:
+            raise ValueError("theta must be a 2D array with at least 2 samples")
+
+        if not np.all(np.isfinite(theta)):
+            raise ValueError("theta must contain only finite values")
+
+        if not np.isfinite(fs) or fs <= 0:
+            raise ValueError("fs must be positive")
+
+        if self.f_max_hz >= fs / 2:
+            raise ValueError("f_max_hz must be below the Nyquist frequency")
+
+        T, M = theta.shape
+
+        sigma_s = np.sqrt(2 * self.K + 1) / (
+            2 * np.pi * self.f_max_hz
+        )
+        sigma_samples = sigma_s * fs
+
+        if np.sqrt(2 * self.K + 1) * sigma_samples > T / 2:
+            raise ValueError("HG basis support exceeds signal length")
+
+        H = generate_hermite_basis(
+            num_samples=T,
+            num_basis=self.K,
+            sigma=sigma_samples,
+        )
+
+        lam_h, lam_d = default_lambdas(
+            theta,
+            H,
+            alpha_h=self.alpha_h,
+            alpha_d=self.alpha_d,
+        )
+
+        result = sparse_decompose(
+            theta,
+            H,
+            lam_h,
+            lam_d,
+        )
+
+        human, _ = reconstruct_hp(
+            H,
+            result["Ch"],
+            eps_rel=self.eps_rel,
+        )
+
+        if self.wiener:
+            human = wiener_denoise(human)
+
+        return human
+
+register_method(HGSparse)
