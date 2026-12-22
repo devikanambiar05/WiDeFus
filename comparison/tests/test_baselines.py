@@ -7,6 +7,7 @@ from comparison.methods.baselines import (
     STFTMask,
     HGProjection,
     HGSparse,
+    SWTDenoise,
 )
 
 from comparison.vendor.hermite_basis import generate_hermite_basis
@@ -279,3 +280,69 @@ def test_hg_sparse_rejects_invalid_frequency():
 
     with pytest.raises(ValueError):
         method.extract_human(theta, fs=100)
+
+
+def test_swt_denoise_preserves_5hz_signal_with_noise():
+    fs = 500
+    duration = 4
+    t = np.arange(fs * duration) / fs
+
+    rng = np.random.default_rng(42)
+
+    clean_signal = np.sin(2 * np.pi * 5 * t)
+    noise = 0.2 * rng.normal(size=len(t))
+
+    theta = (clean_signal + noise).reshape(-1, 1)
+
+    method = SWTDenoise(
+        wavelet="db4",
+        level=5,
+        thr_scale=1.0,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    correlation = np.corrcoef(
+        clean_signal,
+        result[:, 0],
+    )[0, 1]
+
+    assert result.shape == theta.shape
+    assert correlation > 0.9
+
+
+def test_swt_denoise_preserves_step_edge():
+    fs = 500
+    duration = 4
+    t = np.arange(fs * duration) / fs
+
+    rng = np.random.default_rng(42)
+
+    edge_position = 2 * fs
+
+    # Create a step signal
+    step_signal = np.zeros(len(t))
+    step_signal[edge_position:] = 2.0
+
+    # Add a 5 Hz sine wave and Gaussian noise
+    sine_signal = 0.3 * np.sin(2 * np.pi * 5 * t)
+    noise = 0.2 * rng.normal(size=len(t))
+
+    theta = (
+        step_signal + sine_signal + noise
+    ).reshape(-1, 1)
+
+    method = SWTDenoise(
+        wavelet="db4",
+        level=5,
+        thr_scale=1.0,
+    )
+
+    result = method.extract_human(theta, fs)
+
+    # Find the detected edge using the largest signal change
+    detected_edge = np.argmax(np.abs(np.diff(result[:, 0])))
+
+    edge_error = abs(detected_edge - edge_position)
+
+    assert edge_error < 3

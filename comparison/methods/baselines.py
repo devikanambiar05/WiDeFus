@@ -1,5 +1,6 @@
 
 import numpy as np
+import pywt
 from scipy.signal import butter, sosfiltfilt, stft, istft
 
 from comparison.methods.base import Method, register_method
@@ -346,3 +347,133 @@ class HGSparse(Method):
         return human
 
 register_method(HGSparse)
+
+
+class SWTDenoise(Method):
+    """Stationary Wavelet Transform denoising baseline."""
+
+    name = "swt_denoise"
+
+    def __init__(
+        self,
+        wavelet="db4",
+        level=5,
+        thr_scale=1.0,
+        drop_approx=False,
+    ):
+        super().__init__(
+            wavelet=wavelet,
+            level=level,
+            thr_scale=thr_scale,
+            drop_approx=drop_approx,
+        )
+
+        if not isinstance(wavelet, str):
+            raise ValueError("wavelet must be a string.")
+
+        try:
+            pywt.Wavelet(wavelet)
+        except (ValueError, TypeError):
+            raise ValueError(f"Unsupported wavelet: {wavelet}")
+
+        if not isinstance(level, int) or isinstance(level, bool) or level < 1:
+            raise ValueError("level must be a positive integer.")
+
+        if not np.isfinite(thr_scale) or thr_scale < 0:
+            raise ValueError("thr_scale must be non-negative and finite.")
+
+        if not isinstance(drop_approx, bool):
+            raise ValueError("drop_approx must be a boolean.")
+
+        self.wavelet = wavelet
+        self.level = level
+        self.thr_scale = float(thr_scale)
+        self.drop_approx = drop_approx
+
+    def extract_human(self, theta, fs, aux=None):
+        theta = np.asarray(theta, dtype=float)
+
+        # Input validation
+        if theta.ndim != 2 or theta.shape[0] < 2 or theta.shape[1] < 1:
+            raise ValueError(
+                "theta must be a 2D array with at least 2 samples."
+            )
+
+        if not np.all(np.isfinite(theta)):
+            raise ValueError("theta must contain only finite values.")
+
+        if not np.isfinite(fs) or fs <= 0:
+            raise ValueError("fs must be positive and finite.")
+
+        T, M = theta.shape
+
+        # Pad signal length to a multiple of 2**level
+        block_size = 2 ** self.level
+        pad_length = (-T) % block_size
+
+        if pad_length > 0:
+            theta = np.pad(
+                theta,
+                ((0, pad_length), (0, 0)),
+                mode="symmetric",
+            )
+
+        result = np.zeros_like(theta)
+
+        # Process each subcarrier separately
+        for col in range(M):
+            signal = theta[:, col]
+
+            # Apply Stationary Wavelet Transform
+            coefficients = pywt.swt(
+                signal,
+                self.wavelet,
+                level=self.level,
+            )
+
+            # Estimate noise using the finest detail band
+            finest_detail = coefficients[-1][1]
+
+            sigma_hat = np.median(
+                np.abs(finest_detail)
+            ) / 0.6745
+
+            # Calculate threshold
+            threshold = (
+                self.thr_scale
+                * sigma_hat
+                * np.sqrt(2 * np.log(len(signal)))
+            )
+
+            # Apply soft thresholding to detail coefficients
+            thresholded_coefficients = []
+
+            for i, (approximation, detail) in enumerate(coefficients):
+
+                thresholded_detail = pywt.threshold(
+                    detail,
+                    threshold,
+                    mode="soft",
+                )
+
+                # Optionally remove the deepest approximation band
+                if self.drop_approx and i == 0:
+                    approximation = np.zeros_like(approximation)
+
+                thresholded_coefficients.append(
+                    (approximation, thresholded_detail)
+                )
+
+            # Reconstruct the denoised signal
+            reconstructed = pywt.iswt(
+                thresholded_coefficients,
+                self.wavelet,
+            )
+
+            result[:, col] = reconstructed
+
+        # Remove the padding and restore original signal length
+        return result[:T, :]
+
+
+register_method(SWTDenoise)
