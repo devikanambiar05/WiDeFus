@@ -6,3 +6,4 @@ remotezip
 pytest
 scikit-learn
 pyyaml
+PyWavelets

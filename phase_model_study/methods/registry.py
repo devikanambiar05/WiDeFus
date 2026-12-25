@@ -1,6 +1,6 @@
 """
 All benchmark methods in one registry: Devika's (vendor/comparison_methods) and ours
-(methods/pca_family.py). Use it with --registry methods.registry in the runner, tuner and
+(methods/pca_family.py and methods/hybrid.py). Use it with --registry methods.registry in the runner, tuner and
 classifier, so every method is run by the same code.
 
 METHODS: name -> class. DEFAULTS: name -> starting settings, hers from her YAML and ours from
@@ -11,10 +11,11 @@ from pathlib import Path
 
 import yaml
 
+from methods.hybrid import SWTPCAHybrid
 from methods.pca_family import PCADenoise, RobustPCA, SSADenoise
 from vendor.comparison_registry import DEFAULTS as HER_DEFAULTS, METHODS as HER_METHODS
 
-OURS = {cls.name: cls for cls in (PCADenoise, RobustPCA, SSADenoise)}
+OURS = {cls.name: cls for cls in (PCADenoise, RobustPCA, SSADenoise, SWTPCAHybrid)}
 
 _clash = sorted(set(OURS) & set(HER_METHODS))
 if _clash:

@@ -260,7 +260,7 @@ def test_aux_is_ignored_and_shape_is_kept():
 
 def test_registry_holds_hers_and_ours_with_matching_settings():
     assert set(HER_METHODS) <= set(METHODS) and set(OURS) <= set(METHODS)
-    assert set(OURS) == {"pca_denoise", "robust_pca", "ssa_denoise"}
+    assert set(OURS) == {"pca_denoise", "robust_pca", "ssa_denoise", "swt_pca"}
     with open("configs/our_methods.yaml") as fh:
         assert {k: DEFAULTS[k] for k in OURS} == yaml.safe_load(fh)
     assert load_defaults(REG)["stft_mask"]["overlap"] == 0.75          # hers come through too

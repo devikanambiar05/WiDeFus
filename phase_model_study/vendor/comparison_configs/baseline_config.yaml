@@ -1,4 +1,4 @@
-# Copied from Devika's comparison/configs/baseline_config.yaml (commit e739b90, 18 Dec 2026).
+# Copied from Devika's comparison/configs/baseline_config.yaml (commit 15e2250, tag swt-v1, 22 Dec 2026).
 # Do not edit here: copy it again when hers changes. Starting settings per method.
 butterworth_bandpass:
   f_lo_hz: 1.0
@@ -11,3 +11,7 @@ stft_mask:
   f_lo_hz: 1.0
   f_hi_hz: 200.0
   thr_scale: 1.0
+
+hg_projection:
+  K: 60
+  f_max_hz: 20.0

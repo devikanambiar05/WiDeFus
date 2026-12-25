@@ -1,16 +1,17 @@
-# Our methods: the PCA family
+# Our methods: the PCA family and the wavelet + PCA hybrid
 
-Code: `methods/pca_family.py`. Starting settings: `configs/our_methods.yaml`. Search ranges: `configs/search_spaces/<name>.yaml`. Tests: `tests/test_pca_family.py`.
+Code: `methods/pca_family.py`, `methods/hybrid.py`. Starting settings: `configs/our_methods.yaml`. Search ranges: `configs/search_spaces/<name>.yaml`. Tests: `tests/test_pca_family.py`, `tests/test_hybrid.py`.
 
 | Name | Method | Methods guide |
 |---|---|---|
 | `pca_denoise` | PCA/SVD across subcarriers | 5.2 (Tier 1) |
-| `robust_pca` | Robust PCA, principal component pursuit solved by inexact ALM | 6.1 (Tier 2) |
+| `robust_pca` | Robust PCA, principal component pursuit solved by alternating directions | 6.1 (Tier 2) |
 | `ssa_denoise` | Singular spectrum analysis, per subcarrier or shared across subcarriers | 7 (Tier 3) |
+| `swt_pca` | Wavelet + PCA hybrid: Devika's SWT and our PCA, in either order | 5.4 (Tier 1) |
 
-The wavelet + PCA hybrid (5.4) needs Devika's SWT and comes after it. VMD and dictionary coding are on her list.
+VMD and dictionary coding are on Devika's list. The search ranges for her SWT are ours too (the tuner is our side); they are below, after our methods.
 
-All three use Devika's method format (`vendor/comparison_methods/base.py`), so they run through the same runner, tuner and classifier as her methods. `methods/registry.py` serves hers and ours together:
+All four use Devika's method format (`vendor/comparison_methods/base.py`), so they run through the same runner, tuner and classifier as her methods. `methods/registry.py` serves hers and ours together:
 
 ```bash
 python -m benchmark.tuner --windows <manifest.csv> --split val --registry methods.registry \
@@ -41,6 +42,8 @@ The input theta is the conj pipeline output: the phase difference per sample. Tw
 
 **Rules.** The guide asks for a fixed count and an energy rule. The energy rule lost to a fixed count on noisy and clean windows. The reason is structural: more noise means more energy to reach, so it keeps more components when it should keep fewer. We added a noise-floor rule (Gavish and Donoho, 2014): keep the singular values above `floor_scale` x w(β) x the median singular value. It adapts per window the right way (1 to 2 components on noisy windows, 6 to 8 on clean ones) and beat the best fixed count on both sets: 0.75 against 0.98 on noisy windows, and 0.24 against 0.26 on clean ones.
 
+**Where the noise-floor rule cannot help.** It keeps the components that stand out from the median one, so it assumes the person's part has fewer components than noise does. If every component is equally strong (for example 30 independent signals, one per subcarrier), nothing stands out and the output is flat. No rule based on component strengths alone can do better there: by their strengths, equal independent signals look exactly like noise. One moving person gives a low-rank part by physics, and on our test windows and 20 real windows the rule behaved as expected.
+
 **drop_first.** The conj pipeline already cancels the common per-packet offsets, so the first component is the person's strongest part. Dropping it was worse at every component count we tried, with both scale settings, and a first tuning run spent 34 of its 50 trials on it. Settings stay as tuned on conj in Round 2, so searching it would only spend trials.
 
 ### robust_pca
@@ -67,6 +70,37 @@ Solver: alternating directions with a fixed penalty (Candès, Li, Ma and Wright,
 
 Cost: `each` at 1 s takes about 1.1 s per window, `joint` about 0.2 s.
 
+### swt_pca (wavelet + PCA hybrid)
+
+Ordering A (`swt_first`): Devika's SWT on every subcarrier, then our PCA. Ordering B (`pca_first`): our PCA first, then her SWT only on the kept components, then back to subcarriers. Both parts are the real methods (her `SWTDenoise` at tag swt-v1, our `PCADenoise`) with their own settings under their own names. With the SWT threshold at 0 the hybrid is exactly PCA, and with ordering A and every component kept it is exactly SWT (both tested).
+
+| Setting | Start | Search | Why |
+|---|---|---|---|
+| `order` | `swt_first` | both | The guide asks for both. A was best on noisy windows (0.51 against about 0.6 for B); on clean ones they tied (0.192 and 0.190). |
+| `wavelet`, `level`, `thr_scale` | db4, 5, 1.0 | as for `swt_denoise` | Her SWT's start. Both sets did best at level 2, the threshold near 3 on noisy windows and 0.5 on clean ones; levels 1 and 3 were worse on both. |
+| `floor_scale` | 1.0 | 0.8 to 2.5, log | As for `pca_denoise`. Below 0.8 noisy windows got much worse (0.70 to 0.88 against 0.51) and clean ones gained at most 0.003. |
+| `rule` | `noise_floor` | not searched | A fixed count never won, alone or in the hybrid (best count 0.56 against 0.51 on noisy windows, a tie on clean ones). |
+| `scale` | `std` | not searched | Better or equal everywhere (0.51 against 0.64 without it on noisy windows). |
+| `drop_first`, `drop_approx` | false | not searched | Both lost on their own, for the reasons given for PCA and SWT. |
+| `n_components`, `energy` | 2, 0.9 | not searched | Used only by the rules that are not searched. |
+
+The guide warns that the hybrid has more settings and must still get the same 50 trials as every other method. Fixing the settings that never won keeps those trials for the ones that matter.
+
+Guide sanity test (tested): on a common sine and on a step plus a sine, with noise, both orderings are never worse than 1.1 times the better part. In fact they beat both parts (0.57 to 0.72 of the better part's error). On 30 independent signals the hybrid's PCA part flattens the output, as PCA alone does (see "Where the noise-floor rule cannot help"); SWT alone stays in the benchmark, so the comparison stays honest there.
+
+### Search ranges for Devika's swt_denoise
+
+Her method, our search space (`configs/search_spaces/swt_denoise.yaml`). Guide 5.1: wavelet db4, sym4, sym8 or coif3; level 3 to 6; threshold scale 0.5 to 1.5; drop the deepest band yes or no.
+
+| Setting | Search | Why |
+|---|---|---|
+| `wavelet` | as the guide | The choice moved the best score by under 0.01. |
+| `level` | 2 to 6 | Noisy windows did best at 3, clean ones at 2 (0.195 against 0.205 at level 3). Level 1 was much worse on noisy windows (1.64 at best). |
+| `thr_scale` | 0.4 to 4, log | Best near 2 to 3 on noisy windows and 0.75 on clean ones; 0.25 lost on both. |
+| `drop_approx` | not searched (false, her default) | In theta, a phase difference, the slow drift it is meant to remove is already gone, and the deepest band holds the person's slow movement. Dropping it was worse at every level from 2 to 6 and every threshold: 0.28 to 0.94 against 0.19 on clean windows. |
+
+Her HG projection and HG sparse are copied in too, but get no search space until their window coverage is fixed: with K too small for `f_max_hz`, the basis covers only the middle of the window and the rest of the output is zero (K = 60 at 200 Hz covers 9% of a 2 s window).
+
 ## Check on our test windows
 
 `python -m experiments.check_our_methods`: 50 trials per method on 48 tuning windows, then the winner on 48 separate windows from other rooms. In-band NMSE, lower is better. Doing nothing scores 2.85 on the check windows.
@@ -74,14 +108,18 @@ Cost: `each` at 1 s takes about 1.1 s per window, `joint` about 0.2 s.
 | Method | Tuning | Check | ms per window | Winning settings |
 |---|---|---|---|---|
 | identity (no method) | | 2.850 | 0 | |
-| butterworth_bandpass (Devika) | 0.959 | 0.963 | 1.9 | 3.8 to 31.7 Hz, order 4 |
-| stft_mask (Devika) | 0.730 | 0.728 | 4.0 | window 0.49 s, 3.7 to 33.7 Hz, thr_scale 0.51 |
-| pca_denoise | 0.748 | 0.808 | 1.3 | noise_floor, floor_scale 1.49, scale std |
-| robust_pca | 0.806 | 0.807 | 191.8 | lam_scale 0.95 |
-| ssa_denoise | 0.947 | 0.961 | 165.5 | joint, window 0.82 s, 3 components |
+| butterworth_bandpass (Devika) | 0.959 | 0.963 | 1.2 | 3.8 to 31.7 Hz, order 4 |
+| stft_mask (Devika) | 0.730 | 0.728 | 3.8 | window 0.49 s, 3.7 to 33.7 Hz, thr_scale 0.51 |
+| swt_denoise (Devika) | 0.690 | 0.712 | 5.8 | sym4, level 3, thr_scale 3.01 |
+| pca_denoise | 0.748 | 0.808 | 1.1 | noise_floor, floor_scale 1.49, scale std |
+| robust_pca | 0.806 | 0.807 | 149.4 | lam_scale 0.95 |
+| ssa_denoise | 0.947 | 0.961 | 136.2 | joint, window 0.82 s, 3 components |
+| swt_pca | 0.530 | 0.577 | 6.3 | SWT first, db4, level 2, thr_scale 1.87, floor_scale 1.67 |
 
-Every check score is within 0.06 of its tuning score, and every winner sits inside its range. SSA's window (0.82 s) is near the guide's top of 1 s, where longer windows barely helped. On these windows the STFT mask leads, PCA and Robust PCA are close behind, and PCA is the best on falls (0.63 against 0.74 to 1.10 for the others). SSA does little more than a band-pass. These are our test windows, not the benchmark. The ranking comes from Devika's benchmark set and the ranking rule.
+Every check score is within 0.06 of its tuning score, and every winner sits inside its range or at an end that was tested beyond: the hybrid's level 2 is the bottom of its range, and level 1 did worse (0.60 against 0.51 on noisy windows). SSA's best window (0.82 s) is near the guide's top of 1 s, where longer windows barely helped.
+
+On these windows the hybrid leads clearly, ahead of SWT and the STFT mask, and it is the best on arm swings, sitting and standing, and walking. PCA alone stays the best on falls (0.63 against 0.77 for the hybrid and 0.74 to 1.10 for the others). SSA does little more than a band-pass. These are our test windows, not the benchmark: the ranking comes from Devika's benchmark set and the ranking rule.
 
 Robust PCA at about 0.2 s per window is the slowest method: 50 tuning trials on 100 windows take about 17 minutes, and one classifier run over all real development windows (about 6900) about 40 to 55 minutes, since real windows need more iterations.
 
-The first version of this check (with the early-stopping Robust PCA solver and wider PCA and SSA ranges) gave Robust PCA 0.836 / 0.840, PCA 0.750 / 0.814 and SSA 0.950 / 0.971; the other rows were the same.
+The first version of this check (with the early-stopping Robust PCA solver and wider PCA and SSA ranges) gave Robust PCA 0.836 / 0.840, PCA 0.750 / 0.814 and SSA 0.950 / 0.971; the other rows were the same. The second version (before the SWT and the hybrid were added, 18 Dec) had the same numbers as this one for every method it shared.

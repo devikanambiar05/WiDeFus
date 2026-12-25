@@ -1,0 +1,16 @@
+# Devika's swt_denoise (vendor/comparison_methods/baselines.py, tag swt-v1).
+# Methods guide 5.1: wavelet db4, sym4, sym8 or coif3; level 3 to 6; threshold scale 0.5 to 1.5;
+# drop the deepest approximation band yes or no. Checked on our two-antenna test windows
+# (docs/our_methods.md):
+#   - level 2 to 6: noisy windows did best at level 3, clean ones at level 2 (0.195 against 0.205
+#     at level 3). Level 1 was much worse on noisy windows (1.64 at best).
+#   - thr_scale 0.4 to 4 (log): best near 2 to 3 on noisy windows and 0.75 on clean ones; 0.25
+#     lost on both.
+#   - wavelet as in the guide; the choice moved the best score by under 0.01.
+#   - drop_approx is left out (stays false, her default). In theta, a phase difference, the slow
+#     drift it is meant to remove is already gone, and the deepest band holds the person's slow
+#     movement. Dropping it was worse at every level from 2 to 6 and every threshold: on clean
+#     windows 0.28 to 0.94 against 0.19 at best.
+wavelet: {type: choice, values: [db4, sym4, sym8, coif3]}
+level: {type: int, low: 2, high: 6}
+thr_scale: {type: float, low: 0.4, high: 4, log: true}

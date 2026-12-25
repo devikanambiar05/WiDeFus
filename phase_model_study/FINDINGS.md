@@ -236,8 +236,20 @@ Timing per window on the laptop: pipeline 10.1 ms, Butterworth 1.7 ms, so 50 tun
 3. Robust PCA is solved by alternating directions that stop only at the optimum, and the guide's rho is gone (see 14.1).
 4. Ranges moved where the best settings fell outside the guide's: PCA up to 16 components, the Robust PCA weight 0.4 to 10, the SSA window down to 0.05 s. Range ends that only gave zeros or the input unchanged were cut after the first check.
 
-On those test windows (not the benchmark), tuned with 50 trials and checked on separate windows, the in-band NMSE was: STFT mask 0.73, Robust PCA 0.81, PCA 0.81, Butterworth 0.96, SSA 0.96, doing nothing 2.85.
+On those test windows (not the benchmark), tuned with 50 trials and checked on separate windows, the in-band NMSE was: STFT mask 0.73, Robust PCA 0.81, PCA 0.81, Butterworth 0.96, SSA 0.96, doing nothing 2.85 (see 14.2 for the hybrid and SWT).
 
 ### 14.1 Correction: the first Robust PCA solver stopped early
 
 Found when Kartikey reran the check on his laptop: the scores matched ours to 4 decimals, but in the trial log Robust PCA's score moved a lot with rho, a solver setting (0.86 at rho 1.2, 1.21 at rho 1.5, near λ = 1). The inexact augmented Lagrangian method stopped as soon as L + S added up to X, which with rho 1.5 happened after 20 to 40 iterations while the split was still far from the optimum (one window: objective 89.8 against 87.4, in-band NMSE 5.4 against 1.8). So tuning rho was tuning how early the solver stopped. Replaced by a fixed-penalty solver that also requires the dual residual to be small; it matched solves run far past convergence to 0.0002 in NMSE on our test windows, and a test now checks it against such a solve. With the faulty solver, Robust PCA had scored 0.84; correctly solved and retuned, 0.81. No other method was affected, and no benchmark run had used it.
+
+### 14.2 The wavelet + PCA hybrid (25 Dec 2026)
+
+`swt_pca` (`methods/hybrid.py`) chains Devika's SWT (tag swt-v1, copied into `vendor/`) and our PCA, in either order (methods guide 5.4). Search ranges for her SWT and for the hybrid were checked on the same test windows first ([docs/our_methods.md](docs/our_methods.md)):
+
+1. Her SWT did best at level 3 on noisy windows and level 2 on clean ones (the guide says 3 to 6), with a threshold near 2 to 3 on noisy windows and 0.75 on clean ones (the guide says 0.5 to 1.5). Dropping the deepest band, meant for slow drift, always lost: in theta that drift is already gone and the band holds the person's slow movement.
+2. SWT first, then PCA, beat both parts by a wide margin on noisy windows (0.51 against 0.69 for SWT and 0.76 for PCA alone) and tied SWT on clean ones (0.192 against 0.195). PCA first was in between (about 0.6).
+3. The guide's sanity test holds: the hybrid is never worse than 1.1 times the better part, and on a common sine or a step plus a sine it beats both.
+4. Limit, shared with PCA alone: with every component equally strong (30 independent signals), the noise-floor rule keeps nothing and the output is flat. This should not arise for one moving person, whose part is low rank by physics.
+
+Tuned with 50 trials and checked on separate windows: hybrid 0.58, SWT 0.71, STFT mask 0.73, Robust PCA 0.81, PCA 0.81, Butterworth 0.96, SSA 0.96. The hybrid is the best on arm swings, sitting and standing, and walking; PCA alone stays the best on falls. Not the benchmark: the ranking comes from Devika's benchmark set.
+

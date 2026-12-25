@@ -117,7 +117,13 @@ class PCADenoise(Method):
         self.scale = scale
 
     def extract_human(self, theta, fs, aux=None):
-        x = _check_theta(theta, fs)
+        mean, s, scores, rows = self.decompose(_check_theta(theta, fs))
+        return (scores @ rows) * s + mean
+
+    def decompose(self, x):
+        """The kept components of x (already checked): returns (mean, s, scores, rows) with
+        x ~ (scores @ rows) * s + mean, scores (T, k) and rows (k, M). k can be 0. Used by
+        extract_human and by the wavelet + PCA hybrid (methods/hybrid.py)."""
         mean = x.mean(axis=0, keepdims=True)
         xc = x - mean
         if self.scale == "std":
@@ -142,8 +148,7 @@ class PCADenoise(Method):
             k = min(k, energy.size)
 
         keep = slice(start, start + k)
-        recon = (u[:, keep] * sv[keep]) @ vt[keep]
-        return recon * s + mean
+        return mean, s, u[:, keep] * sv[keep], vt[keep]
 
 
 # ----------------------------------------------------------------------------------------------

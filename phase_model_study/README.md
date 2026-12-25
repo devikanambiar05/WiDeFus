@@ -38,6 +38,7 @@ phase_model_study/
     check_real_smoke.py  do all methods run on real windows, and how fast? (no scores)
   methods/               our benchmark methods, in Devika's method format
     pca_family.py        pca_denoise, robust_pca, ssa_denoise
+    hybrid.py            swt_pca: Devika's SWT + our PCA (wavelet + PCA hybrid)
     registry.py          her methods and ours together: use --registry methods.registry
   benchmark/             method benchmark tools (Contract v1)
     metrics.py           nmse, inband_nmse, corr, snr_gain_db, bandlimit (K1)
@@ -51,8 +52,9 @@ phase_model_study/
   tests/                 python -m pytest -q tests
   configs/our_methods.yaml   starting settings of our methods (her format)
   configs/search_spaces/ one search-space file per method for the tuner
-  vendor/                copies of Devika's methods and starting settings (comparison/methods, comparison/configs),
-                         use --registry vendor.comparison_registry
+  vendor/                copies of Devika's methods, helper files and starting settings
+                         (comparison/methods, comparison/vendor, comparison/configs); tests/test_vendor.py
+                         says when one of hers has changed and needs copying again
   tools/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
     fetch_operanet.py      downloads single OPERAnet recordings from figshare

@@ -16,3 +16,16 @@ ssa_denoise:
   win_s: 0.5
   n_components: 2
   channels: joint
+
+swt_pca:                      # each part's own start: Devika's SWT defaults, our PCA start
+  order: swt_first
+  wavelet: db4
+  level: 5
+  thr_scale: 1.0
+  drop_approx: false
+  rule: noise_floor
+  n_components: 2
+  energy: 0.9
+  floor_scale: 1.0
+  drop_first: false
+  scale: std

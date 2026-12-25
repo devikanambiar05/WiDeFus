@@ -1,13 +1,14 @@
 """
-Check of our methods' search ranges (docs/our_methods.md), with Devika's two baselines alongside
-for scale. Not the benchmark: it uses our two-antenna test windows (experiments/method_testbed.py),
-not her simulator v2 benchmark set, and nothing here enters the ranking.
+Check of our methods' search ranges (docs/our_methods.md), with Devika's Butterworth, STFT mask
+and SWT alongside for scale (her HG methods wait for her fix of their window coverage).
+Not the benchmark: it uses our two-antenna test windows (experiments/method_testbed.py), not her
+simulator v2 benchmark set, and nothing here enters the ranking.
 
 Steps: make 48 tuning windows (seed 0) and 48 separate check windows (seed 1, other rooms), tune
 every method with the real tuner (50 trials, same windows, same seed), then score each winner on
 the check windows. A winner sitting at the edge of its range would mean the range is too narrow.
 
-    python -m experiments.check_our_methods            # about 20 minutes, mostly Robust PCA and SSA
+    python -m experiments.check_our_methods            # about 25 minutes, mostly Robust PCA and SSA
 Writes results/our_methods_check.csv and prints the table.
 """
 
@@ -24,7 +25,8 @@ from benchmark.tuner import load_space, tune
 from experiments.method_testbed import write_windows
 
 REG = "methods.registry"
-METHODS = ("butterworth_bandpass", "stft_mask", "pca_denoise", "robust_pca", "ssa_denoise")
+METHODS = ("butterworth_bandpass", "stft_mask", "swt_denoise", "pca_denoise", "robust_pca", "ssa_denoise",
+           "swt_pca")
 
 
 def main():

@@ -1,20 +1,23 @@
 """Devika's methods work through our runner and tuner (copies in vendor/comparison_methods/)."""
 
 import json
+from pathlib import Path
 
 import numpy as np
+import pytest
 from scipy.signal import butter, sosfiltfilt
 
 from benchmark.runner import load_defaults, run
 from benchmark.tuner import load_space, tune
 from tests.test_benchmark import make_windows
-from vendor.comparison_registry import DEFAULTS, METHODS
+from vendor.comparison_registry import DEFAULT_SOURCE, DEFAULTS, METHODS, class_defaults
 
 REG = "vendor.comparison_registry"
 
 
 def test_registry_has_her_names_and_starting_settings():
-    assert {"identity", "butterworth_bandpass", "stft_mask"} <= set(METHODS)
+    assert {"identity", "butterworth_bandpass", "stft_mask", "hg_projection", "hg_sparse",
+            "swt_denoise"} <= set(METHODS)
     assert DEFAULTS["butterworth_bandpass"] == {"f_lo_hz": 1.0, "f_hi_hz": 200.0, "order": 4}
     assert DEFAULTS["stft_mask"] == {"win_s": 0.256, "overlap": 0.75, "f_lo_hz": 1.0,
                                      "f_hi_hz": 200.0, "thr_scale": 1.0}
@@ -63,3 +66,62 @@ def test_her_methods_run_and_tune_through_our_tools(tmp_path):
     assert all(json.loads(r["params_json"])["overlap"] == 0.75 for r in log)   # left out of the space
     assert all(np.isfinite(r["mean_nmse_inband"]) for r in log)
     assert best["mean_nmse_inband"] < ident_mean
+
+
+def test_methods_without_a_yaml_entry_start_from_her_class_defaults():
+    assert DEFAULT_SOURCE["butterworth_bandpass"] == "yaml" and DEFAULT_SOURCE["hg_projection"] == "yaml"
+    assert DEFAULT_SOURCE["swt_denoise"] == "class" and DEFAULT_SOURCE["identity"] == "none"
+    assert DEFAULTS["swt_denoise"] == {"wavelet": "db4", "level": 5, "thr_scale": 1.0, "drop_approx": False}
+    assert DEFAULTS["hg_sparse"] == class_defaults(METHODS["hg_sparse"])
+    for name, cls in METHODS.items():                       # every method has a usable start
+        cls(**DEFAULTS[name])
+
+
+def test_her_swt_runs_and_tunes_through_our_tools(tmp_path):
+    w = make_windows(tmp_path, n=3)
+    rows = run(w, "swt_denoise", DEFAULTS["swt_denoise"], "conj", registry=REG)
+    assert all(np.isfinite(r["nmse_inband"]) for r in rows)
+    space, cons = load_space("configs/search_spaces/swt_denoise.yaml")
+    best, log = tune(w, "swt_denoise", space, cons, registry=REG, trials=6,
+                     start=DEFAULTS["swt_denoise"], base_params=DEFAULTS["swt_denoise"])
+    assert json.loads(log[0]["params_json"]) == DEFAULTS["swt_denoise"]
+    assert all(json.loads(r["params_json"])["drop_approx"] is False for r in log)   # left out of the space
+    assert all(np.isfinite(r["mean_nmse_inband"]) for r in log)
+
+
+# Each copy in vendor/ against her live file in the same repository (../comparison). Our header
+# and the import lines are the only allowed difference. When she changes a file, the test is
+# skipped with a note to copy it again, so her pushes never make our tests fail.
+HERS = Path(__file__).resolve().parents[2] / "comparison"
+COPIES = {"vendor/comparison_methods/base.py": "methods/base.py",
+          "vendor/comparison_methods/baselines.py": "methods/baselines.py",
+          "vendor/comparison_vendor/hermite_basis.py": "vendor/hermite_basis.py",
+          "vendor/comparison_vendor/sparse_decomp.py": "vendor/sparse_decomp.py"}
+IMPORTS = [("from .base import", "from comparison.methods.base import"),
+           ("from ..comparison_vendor.", "from comparison.vendor.")]
+
+
+def _without_header(text):
+    assert text.startswith('"""\nCopied from Devika'), "copy has no header"
+    return text.split('\n"""\n\n', 1)[1]
+
+
+@pytest.mark.parametrize("ours, theirs", sorted(COPIES.items()))
+def test_copies_match_her_files(ours, theirs):
+    if not HERS.is_dir():
+        pytest.skip("Devika's comparison/ folder is not next to phase_model_study/")
+    body = _without_header(Path(ours).read_text())
+    for a, b in IMPORTS:
+        body = body.replace(a, b)
+    hers = (HERS / theirs).read_text(encoding="utf-8").lstrip("\ufeff")
+    if body != hers:
+        pytest.skip(f"Devika changed comparison/{theirs} since our copy: copy it again into {ours}")
+
+
+def test_copied_yaml_matches_hers():
+    if not HERS.is_dir():
+        pytest.skip("Devika's comparison/ folder is not next to phase_model_study/")
+    ours = Path("vendor/comparison_configs/baseline_config.yaml").read_text().splitlines()
+    hers = (HERS / "configs/baseline_config.yaml").read_text().splitlines()
+    if ours[2:] != hers:                                   # our two header lines, then hers
+        pytest.skip("Devika changed comparison/configs/baseline_config.yaml since our copy: copy it again")

@@ -1,0 +1,19 @@
+# Our swt_pca, the wavelet + PCA hybrid (methods guide 5.4): reuse the ranges of 5.1 (SWT) and
+# 5.2 (PCA), ordering A or B, and the same 50 trials as every other method. Checked on our
+# two-antenna test windows (docs/our_methods.md):
+#   - order: SWT first (A) was best on noisy windows (0.51 against about 0.6 for B); on clean ones
+#     the two tied (0.192 and 0.190). Both stay in, as the guide asks.
+#   - wavelet, level and thr_scale as for swt_denoise. Both sets did best at level 2; the
+#     threshold near 3 on noisy windows and 0.5 on clean ones.
+#   - floor_scale as for pca_denoise (0.8 to 2.5): below 0.8 noisy windows got much worse
+#     (0.70 to 0.88 against 0.51) and clean ones gained at most 0.003.
+# Fixed, to give the 50 trials to the settings that matter (values from configs/our_methods.yaml):
+#   - rule noise_floor: a fixed count never won, alone or in the hybrid (best count 0.56 against
+#     0.51 on noisy windows, a tie on clean ones).
+#   - scale std: better or equal everywhere (0.51 against 0.64 without it on noisy windows).
+#   - drop_first and drop_approx false: both lost alone, for the reasons in their own files.
+order: {type: choice, values: [swt_first, pca_first]}
+wavelet: {type: choice, values: [db4, sym4, sym8, coif3]}
+level: {type: int, low: 2, high: 6}
+thr_scale: {type: float, low: 0.4, high: 4, log: true}
+floor_scale: {type: float, low: 0.8, high: 2.5, log: true}

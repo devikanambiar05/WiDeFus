@@ -1,8 +1,9 @@
 """
-Copied from Devika's comparison/methods/base.py (commit e739b90, 18 Dec 2026). Do not edit here:
-when her file changes, copy it again. Only change: the import of base.py is relative, so the
-copy works inside phase_model_study/.
+Copied from Devika's comparison/methods/base.py (commit 15e2250, tag swt-v1, 22 Dec 2026).
+Do not edit here: when her file changes, copy it again.
+Only change: none.
 """
+
 from abc import ABC, abstractmethod
 
 
