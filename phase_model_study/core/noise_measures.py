@@ -153,7 +153,8 @@ def burst_events(A, fs, max_ms=None, local_packets=None):
     if bad.any():
         edges = np.flatnonzero(np.diff(np.r_[0, bad.astype(int), 0]))
         for s, e in zip(edges[::2], edges[1::2]):
-            dev = (A[s:e] - med) / np.maximum(med, 1e-12)
+            ref = med[s:e] if med.ndim == 2 else med          # running median: its own packets
+            dev = (A[s:e] - ref) / np.maximum(ref, 1e-12)
             if max_ms is not None and (e - s) / fs * 1e3 > max_ms:
                 continue
             out.append((int(s), int(e), (e - s) / fs * 1e3, float(np.median(np.abs(dev))),

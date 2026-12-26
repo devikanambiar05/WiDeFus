@@ -260,3 +260,22 @@ def test_colored_noise_follows_the_recipe_spectrum():
         if g >= 64:
             assert have < 1e-3 * psd[3], g
     assert np.all(imp.colored_noise(100, FS, grid, [0.0] * 9, rng) == 0)
+
+
+@pytest.mark.parametrize("length", [1, 2, 4])
+def test_burst_size_with_the_running_median(length):
+    """Bursts of one or more packets, after a gain jump: found once each, with the right size
+    (the running median of each burst packet is its reference, not the whole window's)."""
+    rng = np.random.default_rng(5)
+    n, S = 3000, 30
+    A = 1 + 0.01 * rng.standard_normal((n, S))
+    A[1500:] *= 10 ** (2.0 / 20)                       # a 2 dB gain jump in the middle
+    starts = [400, 1200, 2100, 2700]
+    for k, s0 in enumerate(starts):
+        A[s0:s0 + length] *= 1.25 if k % 2 == 0 else 0.8
+    ev = nm.burst_events(A, FS, nm.BURST_MAX_MS, nm.BURST_LOCAL_PACKETS)
+    assert [(s, e) for s, e, *_ in ev] == [(s0, s0 + length) for s0 in starts]
+    for k, (_, _, ms, size, signed) in enumerate(ev):
+        assert size == pytest.approx(0.25 if k % 2 == 0 else 0.2, rel=0.05)
+        assert signed == pytest.approx(0.25 if k % 2 == 0 else -0.2, rel=0.05)
+        assert ms == pytest.approx(length / FS * 1e3)
