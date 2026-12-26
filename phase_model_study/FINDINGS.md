@@ -253,3 +253,20 @@ Found when Kartikey reran the check on his laptop: the scores matched ours to 4 
 
 Tuned with 50 trials and checked on separate windows: hybrid 0.58, SWT 0.71, STFT mask 0.73, Robust PCA 0.81, PCA 0.81, Butterworth 0.96, SSA 0.96. The hybrid is the best on arm swings, sitting and standing, and walking; PCA alone stays the best on falls. Not the benchmark: the ranking comes from Devika's benchmark set.
 
+
+## 15. Noise profile version 2: the recipe for simulator v2 (26 Dec 2026)
+
+`experiments/noise_profile.py` now also writes a `simulator` section in `results/noise_profile.json`: each impairment of a real still period as what to apply, how often and how big, with a reference implementation in `core/impairments.py`. Every parameter is explained in [docs/noise_profile.md](docs/noise_profile.md). Version 1 numbers are unchanged; a test compares them with the old script's output on the same mock recording.
+
+The new measures were checked by putting known impairments on a clean channel and measuring them back. That caught six mistakes before any real number was used:
+
+1. Receiver noise from the two-antenna phase (`phase_white / sqrt 2`) reads about 11% high, because the per-antenna phase offset adds to it. The recipe uses the amplitude of each antenna after taking out the shared per-packet change, which comes back exactly.
+2. The per-antenna phase offset was divided by sqrt 2 where it needs 2.
+3. With the window median as reference, every packet after a gain jump counted as a burst. Bursts now use a running median of 41 packets and are at most 3 ms long.
+4. The correlation of the gain wobble between antennas came out diluted by receiver noise; it is now corrected for it.
+5. The share of one antenna's events also seen on the other is not the probability that an event is on both. The recipe converts it: p = f / (2 - f), rate = 2 r / (1 + p).
+6. Wander spectra below the noise floor were mostly estimation noise. Only bands at least 1.5 times the floor count, the rest are 0, and windows with a gain jump are left out of them. A series made from the recipe now falls to 0 above the last such band instead of staying flat, which had added noise at high frequencies.
+
+Closing the loop on a mock recording (measure, build the simulator parameters from the recipe, simulate, measure again) gives the recipe numbers back.
+
+One more thing the hand-off has to say: the profile is per packet at about 1550 packets/s, and a simulator at 500 Hz that adds the same noise per sample puts about 3 times more noise per Hz into the band the methods see (5 dB). Values that are new every packet need scaling by sqrt(500 / 1550), about 0.57 (`core/impairments.params_from_profile(..., fs=500)`). A set simulated that way from the mock's recipe matches the mock within 2 dB in every band from 2 to 128 Hz (`experiments/check_simulator_realism.py`, K-D2); without the scaling, the check finds the noise 5 dB too high and suggests the factor. Limits: the wander spectrum is reliable from 2 Hz up and reads low at 2 Hz; jumps under 1 dB and small bursts are not detected; whether the two antennas share amplitude wander is not measured.

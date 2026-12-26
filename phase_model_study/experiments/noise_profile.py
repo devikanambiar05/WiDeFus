@@ -25,13 +25,24 @@ What is measured (all per 2 s window unless stated, antenna pair tx1rx1 / tx1rx2
   ratio             moving/static amplitude ratio of 2 s activity windows (Exp 4 estimator,
                     raw version), per activity.
 
+Version 2 (26 Dec 2026) adds, for the simulator hand-off (K-D1), using core/noise_measures.py:
+  receiver noise from each antenna's amplitude after taking out the common per-packet change
+  (the recipe's noise_rel), the per-packet gain wobble and how much the two antennas share it,
+  gain jumps and bursts on both antennas with their times and the share seen on both, whether a
+  burst moves the two-antenna phase, spectra of the slow wander (2 to 512 Hz), per-packet offset
+  statistics of each antenna, and pooled packet-timing numbers. All of it goes to new keys
+  ("extra", "simulator") and new files; every number of version 1 is computed as before.
+  The "simulator" part is the recipe for Devika's simulator v2 (docs/noise_profile.md, reference
+  implementation core/impairments.py).
+
 Held-out data stays out: do not pass person Five (exp033, exp061) or Seven (exp057).
 
 Run from phase_model_study/:
     python -m experiments.noise_profile data/wificsi1_exp001.mat data/wificsi1_exp019.mat \\
         data/wificsi1_exp055.mat data/wificsi1_exp018.mat ...
 Outputs: results/noise_profile.json, results/noise_profile_windows.csv,
-         results/noise_profile_ratio_windows.csv
+         results/noise_profile_ratio_windows.csv, and (version 2) results/noise_profile_extra.csv
+         (new per-window measures) and results/noise_profile_events.csv (every jump and burst)
 """
 
 import argparse
@@ -41,6 +52,7 @@ from pathlib import Path
 
 import numpy as np
 
+from core import noise_measures as nm
 from core.operanet_loader import load_operanet, estimate_sampling_rate
 from experiments.exp4_real_ratio import label_runs, IDLE_LABELS, analyse_file as ratio_windows
 
@@ -91,6 +103,29 @@ def window_measures(H1, H2, fs):
                 amp_drift_rel=float(amp_drift), phase_drift_rad=float(phase_drift)), bursts
 
 
+def window_extra(H1, H2, fs, phase_white_rad):
+    """Version 2 measures of one still window (core/noise_measures.py). Returns (scalars and
+    spectra, burst events). Bursts use the local-level rule with the 3 ms cap, on both antennas."""
+    A1, A2 = np.abs(H1).astype(np.float64), np.abs(H2).astype(np.float64)
+    w1, d1, r1 = nm.gain_wobble(A1)
+    w2, d2, r2 = nm.gain_wobble(A2)
+    x = dict(noise_rel_rx1=nm.white_noise_rel(A1), noise_rel_rx2=nm.white_noise_rel(A2),
+             wobble_rel_rx1=w1, wobble_rel_rx2=w2, wobble_corr=nm.wobble_correlation(d1, d2, r1, w1, r2, w2))
+    x.update(nm.offset_measures(H1, H2, phase_white_rad))
+    P = H1 * np.conj(H2)
+    ordinary = [nm.conj_phase_jump(P, k, k + 1) for k in np.linspace(10, len(P) - 11, 5).astype(int)]
+    x["conj_phase_jump_ordinary"] = float(np.median(ordinary))
+    b = [nm.burst_events(A, fs, nm.BURST_MAX_MS, nm.BURST_LOCAL_PACKETS) for A in (A1, A2)]
+    events = []
+    for a, other in ((0, 1), (1, 0)):
+        for (s, e, ms, size, signed), sh in zip(b[a], nm.burst_overlaps(b[a], b[other])):
+            events.append(dict(kind="burst", antenna=f"rx{a + 1}", packet=s, size=signed, shared=int(sh),
+                               length_ms=ms, conj_phase_jump=nm.conj_phase_jump(P, s, e)))
+    x["n_bursts_rx1"], x["n_bursts_rx2"] = len(b[0]), len(b[1])
+    x["spectra"] = nm.spectra(H1, H2, fs)
+    return x, events
+
+
 def gain_jumps(H1, fs):
     """Sudden steps of the overall level over one still run. Returns step sizes in dB."""
     g = 20 * np.log10(np.maximum(np.abs(H1).mean(axis=1), 1e-12))
@@ -139,6 +174,8 @@ def analyse(path, pair):
     print(f"  {fs:.0f} packets/s ({how}), person {person}, room {room or '?'}", flush=True)
 
     rows, bursts, jumps, still_s = [], [], [], 0.0
+    extra, events = [], []
+    fname = Path(path).name
     for s, e, lab in runs:
         if lab not in IDLE_LABELS or e - s < win + 2 * trim:
             continue
@@ -147,24 +184,48 @@ def analyse(path, pair):
         idx = idx[valid[idx]]
         still_s += len(idx) / fs
         jumps += gain_jumps(H[idx, 0], fs)
+        # version 2: jumps on both antennas, with times and the share seen on both
+        ev = [nm.gain_jump_events(H[idx, a], fs) for a in (0, 1)]
+        for a, other in ((0, 1), (1, 0)):
+            shared = nm.match_events([t for t, _ in ev[a]], [t for t, _ in ev[other]], 3 * nm.JUMP_SIDE_S)
+            for (t, size), sh in zip(ev[a], shared):
+                events.append(dict(kind="jump", file=fname, person=person, room=room, antenna=f"rx{a + 1}",
+                                   t_s=round(idx[0] / fs + t, 3), size=size, shared=int(sh), length_ms="",
+                                   conj_phase_jump=""))
         for w0 in range(0, len(idx) - win + 1, win):
             w = idx[w0:w0 + win]
             m, b = window_measures(H[w, 0], H[w, 1], fs)
-            m.update(file=Path(path).name, person=person, room=room, label=lab,
+            m.update(file=fname, person=person, room=room, label=lab,
                      start_s=round(w[0] / fs, 2), n_bursts=len(b))
             rows.append(m)
             bursts += b
+            x, ev_b = window_extra(H[w, 0], H[w, 1], fs, m["phase_white_rad"])
+            # a level step inside the window would show up as slow amplitude wander: such
+            # windows are left out of the wander spectra (extra_summary)
+            lo, hi = w0 / fs - JUMP_SIDE_S, (w0 + win) / fs + JUMP_SIDE_S
+            x["has_jump"] = any(lo <= t <= hi for e_a in ev for t, _ in e_a)
+            x.update(file=fname, person=person, room=room, label=lab, start_s=m["start_s"])
+            extra.append(x)
+            for e_ in ev_b:
+                e_.update(file=fname, person=person, room=room, t_s=round(w[0] / fs + e_.pop("packet") / fs, 4))
+                events.append(e_)
 
-    timing = {}
+    timing, gap_list, stamps = {}, [], {}
     if d["timestamp_raw"] is not None:
         try:
             t = clock_seconds(d["timestamp_raw"])
             gaps = np.diff(t)
+            steps = gaps.copy()
             gaps = gaps[(gaps > GAP_S) & (gaps < 60)]
             span_min = (t[-1] - t[0]) / 60
             timing = dict(packets_per_s=float(fs), gaps_per_min=float(len(gaps) / max(span_min, 1e-9)),
                           gap_ms_median=float(np.median(gaps) * 1e3) if len(gaps) else 0.0,
                           gap_ms_p90=float(np.percentile(gaps, 90) * 1e3) if len(gaps) else 0.0)
+            gap_list = [float(g * 1e3) for g in gaps]
+            pos = steps[steps > 0]
+            stamps = dict(resolution_ms=float(np.min(pos) * 1e3) if len(pos) else float("nan"),
+                          share_same_stamp=float(np.mean(steps == 0)),
+                          lost_time_share=float(np.sum(gaps) / max(t[-1] - t[0], 1e-9)))
         except Exception as ex:   # unusual timestamp format: report and carry on
             timing = dict(packets_per_s=float(fs), note=f"timestamps not parsed: {ex}")
     del d, H
@@ -172,7 +233,7 @@ def analyse(path, pair):
     print(f"  still time used: {still_s:.0f} s, windows: {len(rows)}, bursts: {len(bursts)}, "
           f"gain jumps: {len(jumps)}", flush=True)
     return dict(rows=rows, bursts=bursts, jumps=jumps, still_s=still_s, timing=timing,
-                person=person, room=room)
+                person=person, room=room, extra=extra, events=events, gap_list=gap_list, stamps=stamps)
 
 
 def spread(x):
@@ -183,23 +244,203 @@ def spread(x):
                 p90=float(np.percentile(x, 90)))
 
 
-def main():
+def _is_empty(x):
+    return str(x.get("person", "")).startswith("none")
+
+
+def _per_recording(values_by_file):
+    """{file: value} plus its quantiles over recordings."""
+    vals = {f: v for f, v in values_by_file.items() if v is not None and np.isfinite(v)}
+    return dict(values=vals, **nm.quantiles(list(vals.values())))
+
+
+def extra_summary(v2):
+    """Version 2 measurements, summarised. Per-window values by condition (empty room, person
+    still), per-recording medians, event rates and shares, spectra and timing."""
+    X, ev = v2["extra"], v2["events"]
+    files = list(v2["still_s"])
+    groups = dict(empty_room=[x for x in X if _is_empty(x)], person_still=[x for x in X if not _is_empty(x)])
+    scal = ["noise_rel_rx1", "noise_rel_rx2", "wobble_rel_rx1", "wobble_rel_rx2", "wobble_corr",
+            "common_R_rx1", "common_R_rx2", "slope_std_rx1", "slope_std_rx2", "independent_rad",
+            "conj_phase_jump_ordinary"]
+    out = dict(windows={g: {k: nm.quantiles([x[k] for x in rows]) for k in scal} for g, rows in groups.items()})
+
+    def per_file_median(key_fn):
+        return {f: (float(np.median([key_fn(x) for x in X if x["file"] == f]))
+                    if any(x["file"] == f for x in X) else None) for f in files}
+    out["noise_rel_per_recording"] = _per_recording(per_file_median(lambda x: (x["noise_rel_rx1"] + x["noise_rel_rx2"]) / 2))
+    out["wobble_rel_per_recording"] = _per_recording(per_file_median(lambda x: (x["wobble_rel_rx1"] + x["wobble_rel_rx2"]) / 2))
+    out["wobble_corr_per_recording"] = _per_recording(per_file_median(lambda x: x["wobble_corr"]))
+
+    for kind in ("jump", "burst"):
+        e = [x for x in ev if x["kind"] == kind]
+        rates = {f: sum(x["file"] == f for x in e) / 2 / max(v2["still_s"][f] / 60, 1e-9) for f in files}
+        d = dict(rate_per_min_per_antenna=_per_recording(rates),
+                 share_of_antenna_events_seen_on_both=float(np.mean([x["shared"] for x in e])) if e else None,
+                 size=nm.quantiles([x["size"] for x in e]),
+                 abs_size=nm.quantiles([abs(x["size"]) for x in e]),
+                 share_positive=float(np.mean([x["size"] > 0 for x in e])) if e else None,
+                 n=len(e))
+        # one entry per event (an event seen on both antennas is listed on both; keep it once)
+        once = [x for x in e if x["antenna"] == "rx1" or not x["shared"]]
+        d["abs_size_icdf"] = nm.icdf([abs(x["size"]) for x in once])
+        d["share_positive_events"] = float(np.mean([x["size"] > 0 for x in once])) if once else None
+        if kind == "burst":
+            d["length_ms"] = nm.quantiles([x["length_ms"] for x in e])
+            d["conj_phase_jump"] = nm.quantiles([x["conj_phase_jump"] for x in e])
+        out[f"{kind}s"] = d
+    def calm(rows):     # windows without a gain jump; all windows if every one has a jump
+        c = [x for x in rows if not x.get("has_jump")]
+        return c or rows
+    out["spectra"] = {g: {k: nm.median_spectrum([x["spectra"] for x in calm(rows)], k)
+                          for k in ("phase_sub", "phase_common", "amp_sub", "amp_common")}
+                      for g, rows in groups.items()}
+    out["spectra"]["windows_used"] = {g: len(calm(rows)) for g, rows in groups.items()}
+    out["spectra"]["grid_hz"] = list(nm.PSD_GRID_HZ)
+    out["timing"] = dict(packets_per_s=_per_recording({f: v2["timing"][f].get("packets_per_s") for f in files}),
+                         gaps_per_min=_per_recording({f: v2["timing"][f].get("gaps_per_min") for f in files}),
+                         gap_ms=nm.quantiles(v2["gaps"]), gap_ms_icdf=nm.icdf(v2["gaps"]),
+                         lost_time_share=_per_recording({f: v2["stamps"][f].get("lost_time_share") for f in files}),
+                         resolution_ms=_per_recording({f: v2["stamps"][f].get("resolution_ms") for f in files}),
+                         share_same_stamp=_per_recording({f: v2["stamps"][f].get("share_same_stamp") for f in files}))
+    return out
+
+
+def _wander(spec, S=30, margin=1.5):
+    """Slow wander from measured spectra: take off the white floor (median of the bands from
+    128 Hz up, where nothing else is left) and split into a part shared by all subcarriers and an
+    independent part per subcarrier (the subcarrier mean keeps 1/S of the independent part).
+    Only bands where the measured spectrum is at least `margin` times its floor count: below that
+    the wander is buried in the noise and the difference is mostly estimation noise (checked on
+    known spectra, docs/noise_profile.md), so those bands are set to 0 and listed as not reliable."""
+    grid = np.array(nm.PSD_GRID_HZ)
+    out = {}
+    for q in ("phase", "amp"):
+        sub = np.array([np.nan if v is None else v for v in spec.get(f"{q}_sub", [])], dtype=float)
+        com = np.array([np.nan if v is None else v for v in spec.get(f"{q}_common", [])], dtype=float)
+        if sub.size == 0:
+            continue
+        hi = grid >= 128
+        with np.errstate(all="ignore"):
+            f_sub, f_com = np.nanmedian(sub[hi]), np.nanmedian(com[hi])
+            ok_sub, ok_com = sub >= margin * f_sub, com >= margin * f_com
+            sub_w = np.where(ok_sub, np.clip(sub - f_sub, 0, None), 0.0)
+            com_w = np.where(ok_com, np.clip(com - f_com, 0, None), 0.0)
+            indep = np.clip((sub_w - com_w) * S / (S - 1), 0, None)
+            shared = np.clip(com_w - indep / S, 0, None)
+        clean = lambda a: [None if not np.isfinite(v) else float(v) for v in a]
+        out[f"{q}_shared_psd"], out[f"{q}_independent_psd"] = clean(shared), clean(indep)
+        out[f"{q}_reliable"] = [bool(a or b) for a, b in zip(ok_sub, ok_com)]
+        out[f"{q}_white_floor_sub"] = None if not np.isfinite(np.nanmedian(sub[hi])) else float(np.nanmedian(sub[hi]))
+    return out
+
+
+def event_model(measured):
+    """From what is measured per antenna to what a simulator draws per event.
+
+    Measured: f = share of one antenna's events also seen on the other, and r = events per minute
+    on one antenna. Simulated: events at rate lam, each on both antennas with probability p, else
+    on one of them. An event on both is counted on both antennas, so f = 2p / (1 + p), that is
+    p = f / (2 - f), and each antenna sees lam (1 + p) / 2 events per minute, so lam = 2 r / (1 + p).
+    """
+    f = measured["share_of_antenna_events_seen_on_both"]
+    p = None if f is None else float(f / (2 - f))
+    rates = measured["rate_per_min_per_antenna"]
+    if p is None:
+        return None, rates
+    conv = {k: 2 * v / (1 + p) for k, v in rates["values"].items()}
+    return p, _per_recording(conv)
+
+
+def simulator_recipe(profile):
+    """The hand-off for simulator v2: each impairment as what to apply, where, how often and how
+    big, every value taken from the measurements above (none typed in). docs/noise_profile.md
+    explains each entry; core/impairments.py applies them."""
+    x = profile["extra"]
+    jumps, bursts = x["jumps"], x["bursts"]
+    p_jump, jump_rate = event_model(jumps)
+    p_burst, burst_rate = event_model(bursts)
+    nr = x["noise_rel_per_recording"]
+    snr = {f: float(-10 * np.log10(2 * v ** 2)) for f, v in nr["values"].items() if v > 0}
+    win = x["windows"]
+    common_R = win["empty_room"]["common_R_rx1"].get("median", win["person_still"]["common_R_rx1"].get("median"))
+    burst_jump = bursts["conj_phase_jump"].get("median")
+    ordinary = win["person_still"]["conj_phase_jump_ordinary"].get("median") or win["empty_room"]["conj_phase_jump_ordinary"].get("median")
+    return dict(
+        how_to_use="docs/noise_profile.md; reference implementation core/impairments.py",
+        receiver_noise=dict(
+            model="complex white Gaussian s (N(0,1) + j N(0,1)), added per antenna, packet and subcarrier; "
+                  "s = noise_rel x median over subcarriers of the mean |H|, the same s on every subcarrier",
+            noise_rel_per_recording=nr, snr_db_per_recording=_per_recording(snr),
+            snr_definition="SNR = |H|^2 / (2 s^2), total noise power; the version 1 'snr_db' is 3 dB higher"),
+        gain_wobble=dict(
+            model="per packet, multiply every subcarrier of an antenna by (1 + e), e ~ N(0, std_rel); "
+                  "e of the two antennas correlated by corr_between_antennas",
+            std_rel_per_recording=x["wobble_rel_per_recording"],
+            corr_between_antennas=x["wobble_corr_per_recording"].get("median")),
+        gain_jumps=dict(
+            model="Poisson events at rate_per_min (events, not per antenna); at each, the level (all "
+                  "subcarriers) steps by size_db and stays, on both antennas with probability "
+                  "shared_by_both_antennas, else on one of them",
+            rate_per_min_per_recording=jump_rate,
+            size_db=jumps["size"], abs_size_db=jumps["abs_size"], share_positive=jumps["share_positive"],
+            abs_size_db_icdf=jumps["abs_size_icdf"], share_positive_events=jumps["share_positive_events"],
+            shared_by_both_antennas=p_jump,
+            detection_floor_db=1.0,
+            note="steps under max(1 dB, 6 x the level noise) are not detected, so real small steps may be more common"),
+        bursts=dict(
+            model="Poisson events at rate_per_min (events, not per antenna); one packet whose amplitude is "
+                  "off by size_rel (with sign) on all subcarriers, on both antennas with probability "
+                  "shared_by_both_antennas, else on one of them",
+            rate_per_min_per_recording=burst_rate,
+            size_rel=bursts["size"], length_ms=bursts.get("length_ms"),
+            abs_size_rel_icdf=bursts["abs_size_icdf"], share_positive_events=bursts["share_positive_events"],
+            shared_by_both_antennas=p_burst,
+            conj_phase_jump_rad=dict(burst=burst_jump, ordinary_packet=ordinary),
+            moves_conj_phase=(None if burst_jump is None or ordinary is None else bool(burst_jump > 2 * ordinary)),
+            note="detected above 6 robust sigmas on at least half the subcarriers; smaller bursts are not seen"),
+        slow_wander={g: dict(**_wander(x["spectra"][g]), block_std=profile["by_condition"][g])
+                     for g in ("empty_room", "person_still")} | {"grid_hz": list(nm.PSD_GRID_HZ),
+                     "note": "spectra in rad^2/Hz (phase) and 1/Hz (relative amplitude), white floor taken off; "
+                             "below 2 Hz use block_std (spread of 0.25 s block means over 2 s)"},
+        per_packet_offsets=dict(
+            common_phase=("new and uniform every packet, shared by both antennas" if common_R is not None and common_R < 0.1
+                          else "not uniform: see common_R"),
+            common_R=common_R,
+            slope_std_rad_per_subcarrier=win["person_still"]["slope_std_rx1"],
+            independent_rad=win["empty_room"]["independent_rad"] if win["empty_room"]["independent_rad"].get("n")
+            else win["person_still"]["independent_rad"]),
+        packet_timing=x["timing"],
+        moving_static_ratio=profile.get("moving_static_ratio"),
+    )
+
+
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
     ap.add_argument("--pair", nargs=2, default=["tx1rx1", "tx1rx2"])
     ap.add_argument("--no-ratio", action="store_true", help="skip the moving/static ratio part")
-    args = ap.parse_args()
+    ap.add_argument("--out-dir", default="results", help="where the outputs go (tests use a temporary folder)")
+    args = ap.parse_args(argv)
 
     held_out = {"wificsi1_exp033.mat", "wificsi1_exp061.mat", "wificsi1_exp057.mat"}
     bad = [f for f in args.files if Path(f).name in held_out]
     if bad:
         raise SystemExit(f"held-out recordings passed (persons Five and Seven): {bad}. Leave them out.")
 
-    Path("results").mkdir(exist_ok=True)
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
     per_file, all_rows, all_bursts, all_jumps, still_total = {}, [], [], [], 0.0
     ratios = []
+    v2 = dict(extra=[], events=[], gaps=[], stamps={}, still_s={}, timing={})
     for f in args.files:
         r = analyse(f, args.pair)
+        v2["extra"] += r["extra"]
+        v2["events"] += r["events"]
+        v2["gaps"] += r["gap_list"]
+        v2["stamps"][Path(f).name] = r["stamps"]
+        v2["still_s"][Path(f).name] = r["still_s"]
+        v2["timing"][Path(f).name] = r["timing"]
         all_rows += r["rows"]
         all_bursts += r["bursts"]
         all_jumps += r["jumps"]
@@ -255,15 +496,30 @@ def main():
             by_activity={a: spread([r["r_raw"] for r in ratios if r["activity"] == a]) for a in acts},
             note="Exp 4 raw estimator, 2 s windows vs nearest still period")
 
-    with open("results/noise_profile.json", "w") as fh:
+    profile["extra"] = extra_summary(v2)
+    profile["simulator"] = simulator_recipe(profile)
+    profile["version"] = 2
+
+    with open(out / "noise_profile.json", "w") as fh:
         json.dump(profile, fh, indent=2)
+    if v2["extra"]:
+        cols = [k for k in v2["extra"][0] if k != "spectra"]
+        with open(out / "noise_profile_extra.csv", "w", newline="") as fh:
+            w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
+            w.writeheader()
+            w.writerows(v2["extra"])
+    with open(out / "noise_profile_events.csv", "w", newline="") as fh:
+        w = csv.DictWriter(fh, fieldnames=["kind", "file", "person", "room", "antenna", "t_s", "size",
+                                           "shared", "length_ms", "conj_phase_jump"])
+        w.writeheader()
+        w.writerows(v2["events"])
     if ratios:
-        with open("results/noise_profile_ratio_windows.csv", "w", newline="") as fh:
+        with open(out / "noise_profile_ratio_windows.csv", "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=list(ratios[0].keys()))
             w.writeheader()
             w.writerows(ratios)
     if all_rows:
-        with open("results/noise_profile_windows.csv", "w", newline="") as fh:
+        with open(out / "noise_profile_windows.csv", "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=list(all_rows[0].keys()))
             w.writeheader()
             w.writerows(all_rows)
@@ -291,7 +547,18 @@ def main():
         print(f"  moving/static ratio: median {s['median']:.3f} (p10 {s['p10']:.3f}, p90 {s['p90']:.3f}), "
               f"n={s['n']}, max {p['moving_static_ratio']['max']:.3f}, "
               f"windows >= 1: {p['moving_static_ratio']['windows_at_least_1']}")
-    print("written: results/noise_profile.json, results/noise_profile_windows.csv, results/noise_profile_ratio_windows.csv")
+    sim = p["simulator"]
+    print("\n==== simulator recipe (version 2) ====")
+    print(f"  receiver noise_rel: {sim['receiver_noise']['noise_rel_per_recording']}")
+    print(f"  gain wobble: {sim['gain_wobble']['std_rel_per_recording']}, shared corr "
+          f"{sim['gain_wobble']['corr_between_antennas']}")
+    print(f"  gain jumps: rate/min {sim['gain_jumps']['rate_per_min_per_recording']}, shared "
+          f"{sim['gain_jumps']['shared_by_both_antennas']}")
+    print(f"  bursts: rate/min {sim['bursts']['rate_per_min_per_recording']}, shared "
+          f"{sim['bursts']['shared_by_both_antennas']}, phase effect {sim['bursts']['moves_conj_phase']}")
+    print(f"  offsets: {sim['per_packet_offsets']['common_phase']}")
+    print(f"written to {out}/: noise_profile.json, noise_profile_windows.csv, noise_profile_ratio_windows.csv,")
+    print("         noise_profile_extra.csv, noise_profile_events.csv")
 
 
 if __name__ == "__main__":
