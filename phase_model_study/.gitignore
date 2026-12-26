@@ -3,3 +3,5 @@ data/*
 !data/README.md
 .venv/
 __pycache__/
+# half-written files from a stop (the tuner replaces them on the next run)
+*.tmp

@@ -128,6 +128,14 @@ def score_window(path, method, method_name, params, pipeline_name, band, target,
 
 def run(windows, method_name, params, pipeline_name, registry="benchmark.reference",
         band=BAND_DEFAULT, target="pipeline", round_no=1, fit_windows=(), cutoff_hz=CUTOFF_DEFAULT):
+    method = build_method(method_name, params, pipeline_name, registry, fit_windows, cutoff_hz)
+    return [score_window(p, method, method_name, params, pipeline_name, band, target, round_no, cutoff_hz)
+            for p in windows]
+
+
+def build_method(method_name, params, pipeline_name, registry="benchmark.reference", fit_windows=(),
+                 cutoff_hz=CUTOFF_DEFAULT):
+    """The method with these settings, fitted on fit_windows if given (learned methods only)."""
     methods, _ = load_registry(registry)
     if method_name not in methods:
         raise KeyError(f"method '{method_name}' not in {registry}: {sorted(methods)}")
@@ -141,8 +149,7 @@ def run(windows, method_name, params, pipeline_name, registry="benchmark.referen
                 th, fs = prepare(z, pipeline_name, cutoff_hz)
                 thetas.append(th)
         method.fit(thetas, fs)
-    return [score_window(p, method, method_name, params, pipeline_name, band, target, round_no, cutoff_hz)
-            for p in windows]
+    return method
 
 
 def write_rows(rows, out):
