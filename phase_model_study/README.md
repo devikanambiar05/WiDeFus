@@ -31,8 +31,11 @@ phase_model_study/
     sparse_decomp.py     WiDeFus Eq. 11-16 (proximal gradient, mode selection, Wiener)
     dynamic_ratio.py     amplitude-only moving/static ratio estimator
     operanet_loader.py   reads OPERAnet MATLAB v7.3 files without MATLAB
+    noise_measures.py    the still-period noise measures (noise profile and realism check)
+    impairments.py       reference implementation of the noise recipe (docs/noise_profile.md)
   experiments/           one script per experiment, each writes to results/ and figures/
-    noise_profile.py     real noise numbers for Devika's simulator v2 (K3)
+    noise_profile.py     real noise numbers and the recipe for Devika's simulator v2 (K3, K-D1)
+    check_simulator_realism.py  do her simulated still windows look like real ones? (K-D2)
     method_testbed.py    two-antenna test windows for checking our methods' ranges (not the benchmark)
     check_our_methods.py tunes and checks every method on those windows (docs/our_methods.md)
     check_real_smoke.py  do all methods run on real windows, and how fast? (no scores)
@@ -43,12 +46,14 @@ phase_model_study/
   benchmark/             method benchmark tools (Contract v1)
     metrics.py           nmse, inband_nmse, corr, snr_gain_db, bandlimit (K1)
     runner.py            pipeline -> method -> scores -> results.csv (K2)
-    tuner.py             random search, same budget and windows for every method (T14)
+    tuner.py             random search, same budget and windows for every method (T14); goes on after a stop
     reference.py         test stand-ins only (identity, bandpass)
     pipelines.py         Devika's 4 pipelines mirrored, plus packet timestamps for real data
     classifier.py        real-data scores: activity classifier and motion-band proxy (K5)
     stats.py             tables, intervals, Holm-corrected tests, tie rules (T15)
     round2_real.py       Round 2 on real data: finalists x 4 pipelines, then held-out persons
+    check_contract.py    is a simulated benchmark set Contract v1, and does it run here? (K-D3)
+    cloud_round1.py      Round 1 tuning of many methods, goes on after a stop (cloud or laptop)
   tests/                 python -m pytest -q tests
   configs/our_methods.yaml   starting settings of our methods (her format)
   configs/search_spaces/ one search-space file per method for the tuner
@@ -59,14 +64,21 @@ phase_model_study/
     make_mock_operanet.py  mock OPERAnet files with known truth, used to validate Exp 4-5b
     fetch_operanet.py      downloads single OPERAnet recordings from figshare
     export_operanet_windows.py  cuts recordings into 2 s window files for the benchmark (K4)
+    merge_results.py       merges results.csv files of separate runs
+    cloud_make_windows.sh  makes and checks the windows for the cloud workflow
   docs/
     GIT_WORKFLOW.md      how we push without clashing
     ranking_rule.md      how winners are picked, fixed before any comparison run
     our_methods.md       our methods, why each setting and range was chosen, check results
+    noise_profile.md     the noise recipe for simulator v2: every parameter, limits, how to use it
+    contract_check.md    the Contract v1 checklist for her benchmark set
+    cloud_runs.md        long runs on GitHub, Kaggle or the laptop, and how they go on after a stop
   data/                  OPERAnet .mat files go here (not committed, too large)
   results/               CSV and text outputs
   figures/               PNG outputs
 ```
+
+Outside this folder there is one file of ours: `.github/workflows/round1.yml`, the cloud workflow (agreed with Devika, see [docs/cloud_runs.md](docs/cloud_runs.md)).
 
 ## Setup (WSL / Linux)
 

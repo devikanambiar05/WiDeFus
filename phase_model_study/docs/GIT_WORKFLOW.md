@@ -17,7 +17,7 @@ git commit -m "short description of what changed"
 bash phase_model_study/sync_and_push.sh
 ```
 
-`sync_and_push.sh` refuses to push if you have uncommitted changes, or if your commits touch anything outside `phase_model_study/`. Devika uses her own mirrored copy in `comparison/`. It pulls with rebase, checks again, then pushes.
+`sync_and_push.sh` refuses to push if you have uncommitted changes, or if your commits touch anything outside `phase_model_study/`. The one exception is the cloud workflow `.github/workflows/round1.yml` (Devika agreed on 26 Dec 2026, GitHub only runs workflows from that folder); add it with `git add .github/workflows/round1.yml`. Devika uses her own mirrored copy in `comparison/`. It pulls with rebase, checks again, then pushes.
 
 ## If a pull reports a conflict
 

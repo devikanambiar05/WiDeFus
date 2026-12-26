@@ -1,0 +1,134 @@
+# Round 1 tuning in the cloud, one job per method (Kartikey's; the work is done by
+# phase_model_study/benchmark/cloud_round1.py, see phase_model_study/docs/cloud_runs.md).
+# Start it from the Actions tab: "Round 1 tuning", then "Run workflow".
+# A job that reaches its time limit saves its progress. Running the workflow again with the
+# same inputs goes on from there. Results: the "merged-round1" artifact of the run.
+name: Round 1 tuning
+
+on:
+  workflow_dispatch:
+    inputs:
+      methods:
+        description: Methods, as a JSON list
+        default: '["identity", "butterworth_bandpass", "stft_mask", "swt_denoise", "pca_denoise", "robust_pca", "ssa_denoise", "swt_pca"]'
+      data:
+        description: testbed (our test windows, to try the workflow) or generator (Devika's benchmark set)
+        type: choice
+        options: [testbed, generator]
+        default: testbed
+      generator_args:
+        description: Arguments for python -m comparison.sim.make_benchmark (generator only)
+        default: --out data_sim
+      windows:
+        description: The manifest the generator writes, from the repo root (generator only)
+        default: data_sim/manifest.csv
+      trials:
+        description: Trials per method (ranking rule 50)
+        default: "50"
+      max_minutes:
+        description: Minutes of tuning per job before it saves and stops (a job may run 6 h)
+        default: "300"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: round1-${{ inputs.data }}
+  cancel-in-progress: false
+
+jobs:
+  tune:
+    runs-on: ubuntu-latest
+    timeout-minutes: 355
+    strategy:
+      fail-fast: false
+      matrix:
+        method: ${{ fromJSON(inputs.methods) }}
+    env:
+      METHOD: ${{ matrix.method }}
+      DATA_MODE: ${{ inputs.data }}
+      GEN_ARGS: ${{ inputs.generator_args }}
+      WINDOWS_IN: ${{ inputs.windows }}
+      TRIALS: ${{ inputs.trials }}
+      MAX_MINUTES: ${{ inputs.max_minutes }}
+      PYTHONUNBUFFERED: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: phase_model_study/requirements.txt
+      - name: Install
+        run: pip install -r phase_model_study/requirements.txt
+      - name: Make and check the windows
+        id: data
+        run: bash phase_model_study/tools/cloud_make_windows.sh
+      - name: Restore saved progress
+        uses: actions/cache/restore@v4
+        with:
+          path: phase_model_study/results/cloud
+          key: round1-${{ matrix.method }}-${{ steps.data.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: round1-${{ matrix.method }}-${{ steps.data.outputs.key }}-
+      - name: Tune
+        working-directory: phase_model_study
+        env:
+          WINDOWS: ${{ steps.data.outputs.windows }}
+        run: |
+          set +e
+          python -m benchmark.cloud_round1 --windows "$WINDOWS" --methods "$METHOD" \
+            --trials "$TRIALS" --max-minutes "$MAX_MINUTES" --out-dir results/cloud
+          code=$?
+          set -e
+          if [ "$code" -eq 75 ]; then
+            echo "::warning::$METHOD stopped at the time limit. Run the workflow again with the same inputs to go on."
+            exit 0
+          fi
+          exit "$code"
+      - name: Save progress
+        if: always() && steps.data.outputs.key != ''
+        uses: actions/cache/save@v4
+        with:
+          path: phase_model_study/results/cloud
+          key: round1-${{ matrix.method }}-${{ steps.data.outputs.key }}-${{ github.run_id }}-${{ github.run_attempt }}
+      - name: Upload results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: round1-${{ matrix.method }}
+          path: phase_model_study/results/cloud
+          if-no-files-found: warn
+          overwrite: true
+
+  merge:
+    needs: tune
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+          cache: pip
+          cache-dependency-path: phase_model_study/requirements.txt
+      - name: Install
+        run: pip install -r phase_model_study/requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: round1-*
+          path: artifacts
+      - name: Merge and rank
+        working-directory: phase_model_study
+        run: |
+          mkdir -p ../round1
+          for f in ../artifacts/round1-*/status.json; do echo "$f"; cat "$f"; echo; done
+          python -m tools.merge_results ../artifacts/round1-*/*/results.csv --out ../round1/results.csv
+          python -m benchmark.stats --results ../round1/results.csv --round 1 --pipeline conj --split val --out-dir ../round1
+      - name: Upload merged results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: merged-round1
+          path: round1
+          if-no-files-found: warn
+          overwrite: true
