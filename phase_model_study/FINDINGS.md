@@ -299,7 +299,7 @@ The first run of the version 2 profile on real data gave two numbers that could 
 
 **Repeated packets.** exp029 stores 38% of its packets as exact copies of the one before; no other development recording has any. Its noise had looked half as large as the others' for this reason. The version 2 measures leave copies out.
 
-**Still to check.** The moving/static ratio of Experiment 4 is taken from amplitude, so flicker is inside the raw estimate, in the activity and in the still period it is compared with. The normalised estimate has no flicker and gives the same conclusion (well below 1), but the raw numbers should be repeated with the flicker taken out before the paper.
+**The moving/static ratio.** Experiment 4 works from amplitude, so flicker was inside its raw estimate, in the activity and in the still period it is compared with. The main estimate now has it taken out (section 18).
 
 ## 17. Slow wander and phase offsets, corrected (27 Dec 2026)
 
@@ -321,3 +321,20 @@ Also changed: values are drawn per recording, not from medians that mix very dif
 | Empty room | within 1.2 dB | within 1.2 dB |
 
 All 46 and 45 rows of the realism check pass. With a person, the 2 Hz amplitude reads 3 to 5 dB low, the edge of what a 2 s window can show. On a flat made-up channel the phase of all subcarriers together is up to 7 dB too high at 4 to 8 Hz: that is the channel, not the noise, because in the real rooms the phase between the antennas changes strongly over the subcarriers.
+
+## 18. Experiment 4 without the gain flicker (27 Dec 2026)
+
+The overall level of all channels is split at 40 Hz and only its fast part is divided out (`remove_fast_gain` in `core/dynamic_ratio.py`). On a half-second piece of two recordings, all 9 links make the flicker steps together to within 0.07 dB, so this one level is right for every link.
+
+**Check with known truth.** Simulated walking, falling and arm swings with a random room and the measured flicker, noise, wobble and jumps, 45 runs per row. Estimate over true ratio, median [10th, 90th percentile]:
+
+| True ratio | No impairments at all | As recorded | Flicker taken out | Divided by the whole level |
+|---|---|---|---|---|
+| 0.05 | 1.23 | 1.44 [0.00, 2.68] | 1.31 [0.88, 1.74] | 1.14 [0.68, 1.38] |
+| 0.16 | 1.23 | 1.30 [1.05, 1.54] | 1.24 [1.12, 1.40] | 1.10 [0.80, 1.33] |
+| 0.3 | 1.21 | 1.24 [1.10, 1.36] | 1.22 [1.09, 1.34] | 1.10 [0.81, 1.26] |
+| 1.0 | 1.18 | 1.19 [1.14, 1.32] | 1.19 [1.14, 1.32] | 0.79 [0.72, 0.85] |
+
+So the estimator reads about 20% high with or without flicker (in the paper's favour), and the flicker mostly added scatter at small ratios, including false zeros. Splits from 20 to 100 Hz give nearly the same medians (1.25 to 1.32 at a ratio of 0.05, within 0.03 above that).
+
+Results on the 9 development recordings: run `bash run_real.sh ratio`, then see `results/exp4_real_ratio_summary.txt`.

@@ -29,7 +29,7 @@ phase_model_study/
     hermite_basis.py     copy of decomp/hermite_basis.py (unchanged)
     preprocessing.py     copy of preprocessing/preprocessing.py (unchanged)
     sparse_decomp.py     WiDeFus Eq. 11-16 (proximal gradient, mode selection, Wiener)
-    dynamic_ratio.py     amplitude-only moving/static ratio estimator
+    dynamic_ratio.py     amplitude-only moving/static ratio estimator, and the receiver gain flicker taken out for it
     operanet_loader.py   reads OPERAnet MATLAB v7.3 files without MATLAB
     noise_measures.py    the still-period noise measures (noise profile and realism check)
     impairments.py       reference implementation of the noise recipe (docs/noise_profile.md)
@@ -51,6 +51,7 @@ phase_model_study/
     pipelines.py         Devika's 4 pipelines mirrored, plus packet timestamps for real data
     classifier.py        real-data scores: activity classifier and motion-band proxy (K5)
     stats.py             tables, intervals, Holm-corrected tests, tie rules (T15)
+    round2_sim.py        Round 2 on simulated test windows: finalists x 4 pipelines, split by noise, ratio, offsets, motion
     round2_real.py       Round 2 on real data: finalists x 4 pipelines, then held-out persons
     check_contract.py    is a simulated benchmark set Contract v1, and does it run here? (K-D3)
     cloud_round1.py      Round 1 tuning of many methods, goes on after a stop (cloud or laptop)
@@ -105,6 +106,16 @@ Real data. First get the recordings (see `data/README.md`), then:
 bash run_real.sh               # all steps, about an hour
 bash run_real.sh classifier    # or one step: ratio | offsets | noise | export | classifier
 ```
+
+Round 2 on simulated windows, once Round 1 has picked the finalists. `--round1` takes Round 1's
+output folder or the merged `results.csv` of the cloud run; settings are never retuned:
+
+```bash
+python -m benchmark.round2_sim --windows path/to/manifest.csv \
+    --round1 path/to/merged/results.csv --methods <finalists> hg
+```
+
+The report is `results/round2_sim/round2_sim.md`. A stopped run goes on when started again.
 
 Round 2 on real data, once Round 1 has picked the finalists (settings are read from Round 1's
 tuning files, never retuned):

@@ -5,8 +5,8 @@ tuned (no retuning), plus identity, on all 4 pipelines, scored by the frozen cla
     python -m benchmark.round2_real --windows ~/research/data/operanet_windows/manifest.csv \\
         --round1 results/round1 --methods stft_mask pca_denoise hg --registry methods.registry
 
-Settings come from <round1>/tuning/<method>__conj__best.json, which the tuner writes. A finalist
-without that file stops the run: no method is ever scored with starting settings by mistake.
+Settings come from <round1>/tuning/<method>__conj__best.json, which the tuner writes, or from the
+merged results.csv of the cloud run if --round1 is a file. A finalist without settings stops the run: no method is ever scored with starting settings by mistake.
 identity is always added, with no settings.
 
 Development run (default): leave-one-person-out over One, Two, Three and Six, plus room to room
@@ -38,9 +38,29 @@ PROXY_BAND = (2.0, 80.0)          # as benchmark/classifier.py, fixed by the ran
 
 
 def round1_settings(round1_dir, methods):
-    """{method: params} from Round 1's tuning files; identity first, with {}."""
+    """{method: params} from Round 1, identity first, with {}. round1_dir: the output folder with
+    tuning/<method>__conj__best.json, or a results.csv (the merged one of the cloud run), whose
+    Round 1 rows on conj must hold exactly one setting per method."""
     out = {"identity": {}}
     missing = []
+    if Path(round1_dir).is_file():
+        found = {}
+        with open(round1_dir, newline="") as fh:
+            for r in csv.DictReader(fh):
+                if str(r["round"]) == "1" and r["pipeline"] == "conj":
+                    found.setdefault(r["method"], set()).add(r["params_json"])
+        for m in methods:
+            if m == "identity":
+                continue
+            if m not in found:
+                missing.append(f"{m} in {round1_dir}")
+            elif len(found[m]) > 1:
+                raise SystemExit(f"{round1_dir} holds {len(found[m])} settings for {m}, expected 1")
+            else:
+                out[m] = json.loads(next(iter(found[m])))
+        if missing:
+            raise SystemExit("no Round 1 settings for:\n  " + "\n  ".join(missing))
+        return out
     for m in methods:
         if m == "identity":
             continue
@@ -148,7 +168,7 @@ def report(out, pipelines, final):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--windows", required=True, help="manifest.csv of the exported real windows")
-    ap.add_argument("--round1", required=True, help="Round 1 output folder (holds tuning/<method>__conj__best.json)")
+    ap.add_argument("--round1", required=True, help="Round 1 output folder (holds tuning/<method>__conj__best.json), or the merged results.csv")
     ap.add_argument("--methods", nargs="+", required=True, help="the finalists, including HG")
     ap.add_argument("--registry", default="methods.registry")
     ap.add_argument("--pipelines", nargs="+", default=list(VARIANTS))

@@ -29,6 +29,7 @@ valid for r < ~0.5 and saturates above that, so do NOT use it to decide r vs 1.
 """
 
 import numpy as np
+from scipy.signal import butter, sosfiltfilt
 
 
 def dynamic_static_ratio(amp_activity, amp_idle, lo=2.0, hi=98.0, per_channel=False):
@@ -53,6 +54,28 @@ def dynamic_static_ratio(amp_activity, amp_idle, lo=2.0, hi=98.0, per_channel=Fa
     person_is_weaker = np.abs(half_sum - s_idle) <= np.abs(half_diff - s_idle)
     r = np.where(person_is_weaker, r_small, 1.0 / np.maximum(r_small, 1e-9))
     return r if per_channel else float(np.median(r))
+
+
+def remove_fast_gain(A, fs, keep_hz=40.0):
+    """
+    Amplitudes (T, channels) without the receiver's gain flicker (FINDINGS.md section 16).
+
+    The receiver switches its gain by about 1 dB from packet to packet, on all links and
+    subcarriers together. A person changes the overall level too, but slowly. So the overall level
+    (mean over all channels) is split at keep_hz, and only its fast part is divided out. Changes of
+    single subcarriers, which carry most of the person's effect, are not touched at any speed.
+
+    Checked on simulated walking, falling and arm swings with the measured flicker: the estimate is
+    the same as without any flicker, for true ratios of 0.05 to 1 and for any keep_hz from 20 to 100.
+    Dividing by the whole level instead (the normalised version) also takes out a part of the person.
+    A gain change that stays, a jump, is slow and is not removed.
+    """
+    A = np.asarray(A, dtype=float)
+    level = np.log(np.maximum(A.mean(axis=1), 1e-12))
+    if len(level) <= 30 or keep_hz >= fs / 2:          # nothing fast to remove, or too short to filter
+        return A
+    slow = sosfiltfilt(butter(4, keep_hz, fs=fs, output="sos"), level)
+    return A * np.exp(slow - level)[:, None]
 
 
 def small_ratio_estimate(amplitude, axis=0):

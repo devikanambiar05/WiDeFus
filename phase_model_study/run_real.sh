@@ -3,7 +3,7 @@
 #   bash run_real.sh                 # all steps
 #   bash run_real.sh classifier      # one step: ratio | offsets | noise | export | classifier
 # Needs the recordings in data/ (see data/README.md). Held-out persons Five and Seven are never used.
-# The ratio step (Exp 4) overlays the Exp 2 curve, so run run_sim.sh once first.
+# The ratio step (Exp 4) uses the two antennas of the conj pipeline and overlays the Exp 2 curve, so run run_sim.sh once first.
 # Window files go to $WINDOWS (default ~/research/data/operanet_windows, about 7 GB, not in git).
 set -euo pipefail
 cd "$(dirname "$0")"
@@ -21,7 +21,7 @@ done
 
 if [ "$STEP" = all ] || [ "$STEP" = ratio ]; then
     echo ">> Exp 4: moving/static ratio"
-    python -m experiments.exp4_real_ratio "${PEOPLE[@]}" | tee results/exp4_all_people_log.txt
+    python -m experiments.exp4_real_ratio "${PEOPLE[@]}" --links tx1rx1 tx1rx2 | tee results/exp4_all_people_log.txt
 fi
 if [ "$STEP" = all ] || [ "$STEP" = offsets ]; then
     echo ">> Exp 5 test A: do per-packet offsets cancel (tests B and C in the same log are retired)"

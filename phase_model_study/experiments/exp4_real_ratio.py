@@ -10,8 +10,11 @@ Method (amplitude only, so per-packet phase offsets have no effect):
   * split each recording into runs with the same activity label
   * reference = nearest 'noactivity' or 'background' run (person still) in the same recording
   * every 2 s window of an activity run gives one ratio estimate (core/dynamic_ratio.py)
-  * two versions: raw amplitude, and amplitude normalised per packet (guards against the NIC's
-    automatic gain control making the channel look more dynamic than it is)
+  * three versions:
+      main         the receiver's packet-to-packet gain flicker taken out (remove_fast_gain)
+      raw          amplitude as recorded, flicker included (the first version of this experiment)
+      normalised   every packet divided by its level: no gain effect of any kind, but it also takes
+                   out a part of the person, so it is a lower bound
   * noise floor: the same estimator on two halves of a still period (should be close to 0)
 
 Run from phase_model_study/:
@@ -33,7 +36,7 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
 from core.operanet_loader import load_operanet, estimate_sampling_rate
-from core.dynamic_ratio import dynamic_static_ratio
+from core.dynamic_ratio import dynamic_static_ratio, remove_fast_gain
 
 IDLE_LABELS = {"noactivity", "background"}
 
@@ -116,7 +119,8 @@ def analyse_file(path, links, win_s, hop_s, min_idle_s, fs_override=None, ref=No
             a, b = np.arange(s, m), np.arange(m, e)
             a, b = a[valid[a]], b[valid[b]]
             if len(a) > 100 and len(b) > 100:
-                floor.append(dynamic_static_ratio(A[b], A[a]))
+                floor.append((dynamic_static_ratio(remove_fast_gain(A[b], fs), remove_fast_gain(A[a], fs)),
+                              dynamic_static_ratio(A[b], A[a])))
 
     for s, e, lab in act_runs:
         centre = (s + e) / 2
@@ -128,6 +132,7 @@ def analyse_file(path, links, win_s, hop_s, min_idle_s, fs_override=None, ref=No
             R, Rn, gap = A[ref_idx], An[ref_idx], abs((near[0] + near[1]) / 2 - centre) / fs
         else:
             R, Rn, gap = ref_A, ref_An, float("nan")
+        Rf = remove_fast_gain(R, fs)
         starts = list(range(s, max(s + 1, e - win + 1), hop)) if e - s >= win else [s]
         for w0 in starts:
             idx = np.arange(w0, min(w0 + win, e))
@@ -136,12 +141,13 @@ def analyse_file(path, links, win_s, hop_s, min_idle_s, fs_override=None, ref=No
                 continue
             r_ch = dynamic_static_ratio(A[idx], R, per_channel=True).reshape(L, S)
             r_norm = dynamic_static_ratio(An[idx], Rn)
+            r_fix = dynamic_static_ratio(remove_fast_gain(A[idx], fs), Rf, per_channel=True).reshape(L, S)
             row = dict(file=Path(path).name, room=room, person=person, activity=lab,
                        start_s=round(w0 / fs, 3), dur_s=round(len(idx) / fs, 3),
                        ref_gap_s=round(gap, 1),
-                       r_raw=float(np.median(r_ch)), r_norm=float(r_norm))
+                       r_main=float(np.median(r_fix)), r_raw=float(np.median(r_ch)), r_norm=float(r_norm))
             for li, ln in enumerate(d["link_names"]):
-                row[f"r_{ln}"] = float(np.median(r_ch[li]))
+                row[f"r_{ln}"] = float(np.median(r_fix[li]))
             rows.append(row)
     print(f"  analysed windows: {len(rows)}; noise-floor checks: {len(floor)}")
     return rows, floor
@@ -155,29 +161,37 @@ def summarise(rows, floor, out_txt):
 
     lines.append("=== moving/static ratio on REAL data (median [IQR]); fraction of windows >= 1 ===")
     lines.append("    (WiDeFus' assumption needs ~1 or more; our simulation fails it below ~0.5)")
-    lines.append("    raw = main estimate (validated on mock data, reads slightly HIGH = in the paper's favour)")
-    lines.append("    normalised = lower bound (removes gain-control jumps, but also reads ~35-50% low)")
+    lines.append("    main = receiver gain flicker taken out; reads about 20% HIGH = in the paper's favour")
+    lines.append("    raw = as recorded, flicker included")
+    lines.append("    normalised = lower bound (no gain effect of any kind, but also takes out a part of the person)")
     groups = defaultdict(list)
     for r in rows:
         groups[(r["file"], r["activity"])].append(r)
+        groups[("ALL", r["activity"])].append(r)
     groups[("ALL", "all activities")] = rows
-    lines.append(f"{'file / activity':<44}{'n':>5}{'raw ratio':>24}{'>=1':>6}{'normalised':>24}{'>=1':>6}")
-    for k in sorted(groups, key=lambda x: (x[0] == "ALL", x)):
+    keys = ("r_main", "r_raw", "r_norm")
+    lines.append(f"{'file / activity':<36}{'n':>6}" + "".join(f"{k:>24}{'>=1':>7}" for k in ("main", "raw", "normalised")))
+    for k in sorted(groups, key=lambda x: (x[0] == "ALL", x[1] == "all activities", x)):
         g = groups[k]
-        raw = [x["r_raw"] for x in g]
-        nor = [x["r_norm"] for x in g]
-        a, b = q(raw), q(nor)
-        lines.append(f"{k[0] + ' / ' + str(k[1]):<44}{len(g):>5}"
-                     f"{a[1]:>10.3f} [{a[0]:.3f},{a[2]:.3f}]"
-                     f"{np.mean(np.array(raw) >= 1):>6.2f}"
-                     f"{b[1]:>10.3f} [{b[0]:.3f},{b[2]:.3f}]"
-                     f"{np.mean(np.array(nor) >= 1):>6.2f}")
+        cells = ""
+        for key in keys:
+            v = np.array([x[key] for x in g])
+            lo, med, hi = q(v)
+            cells += f"{f'{med:.3f} [{lo:.3f},{hi:.3f}]':>24}{np.mean(v >= 1):>7.4f}"
+        lines.append(f"{k[0] + ' / ' + str(k[1]):<36}{len(g):>6}{cells}")
+    lines.append("\nall windows:")
+    for key, name in zip(keys, ("main", "raw", "normalised")):
+        v = np.array([r[key] for r in rows])
+        p10, med, p90, p99 = np.percentile(v, [10, 50, 90, 99])
+        lines.append(f"  {name:<11} p10 {p10:.3f}  median {med:.3f}  p90 {p90:.3f}  p99 {p99:.3f}  max {v.max():.3f}  "
+                     f"windows >= 1: {int((v >= 1).sum())} of {len(v)}  windows at 0: {np.mean(v == 0):.1%}")
     if floor:
-        lines.append(f"\nnoise floor (still vs still): median {np.median(floor):.3f}, "
-                     f"max {np.max(floor):.3f}  (activity ratios should sit clearly above this)")
+        f = np.array(floor)
+        lines.append(f"\nnoise floor (still vs still): main median {np.median(f[:, 0]):.3f}, p90 {np.percentile(f[:, 0], 90):.3f}; "
+                     f"raw median {np.median(f[:, 1]):.3f}, p90 {np.percentile(f[:, 1], 90):.3f}  (activity should sit clearly above)")
     link_keys = [k for k in rows[0] if k.startswith("r_tx")] if rows else []
     if link_keys:
-        lines.append("\nper tx-rx link (median raw ratio over all windows):")
+        lines.append("\nper tx-rx link (median main ratio over all windows):")
         lines.append("  " + "  ".join(f"{k[2:]}={np.median([r[k] for r in rows]):.3f}" for k in link_keys))
     text = "\n".join(lines)
     Path(out_txt).write_text(text + "\n")
@@ -185,12 +199,12 @@ def summarise(rows, floor, out_txt):
 
 
 def figure(rows, out_png):
+    main_r = np.array([r["r_main"] for r in rows])
     raw = np.array([r["r_raw"] for r in rows])
-    nor = np.array([r["r_norm"] for r in rows])
     fig, ax = plt.subplots(1, 2, figsize=(13, 4.5), constrained_layout=True)
     bins = np.logspace(-2.5, 1, 50)
-    ax[0].hist(raw, bins=bins, alpha=0.6, label="raw amplitude")
-    ax[0].hist(nor, bins=bins, alpha=0.6, label="per-packet normalised")
+    ax[0].hist(main_r, bins=bins, alpha=0.6, label="gain flicker taken out")
+    ax[0].hist(raw, bins=bins, histtype="step", color="k", lw=1, label="as recorded")
     ax[0].axvline(1.0, color="k", ls=":", lw=1)
     ax[0].set_xscale("log")
     ax[0].set_xlabel("moving / static ratio (estimated from |H|)")
@@ -208,8 +222,8 @@ def figure(rows, out_png):
         yb = [np.mean([float(r["static_removed_cos"]) for r in rs if float(r["hp_amplitude"]) == a]) for a in amps]
         ax[1].semilogx(x, y, "o-", label="WiDeFus (simulation, Exp 2)")
         ax[1].semilogx(x, yb, "s--", label="static-removed baseline (simulation)")
-        lo, med, hi = np.percentile(raw, [25, 50, 75])
-        ax[1].axvspan(lo, hi, color="tab:red", alpha=0.15, label="real data, IQR (raw)")
+        lo, med, hi = np.percentile(main_r, [25, 50, 75])
+        ax[1].axvspan(lo, hi, color="tab:red", alpha=0.15, label="real data, IQR")
         ax[1].axvline(med, color="tab:red", lw=1.5, label=f"real data median = {med:.2f}")
         ax[1].axvline(1.0, color="k", ls=":", lw=1)
         ax[1].set_xlabel("moving / static ratio")
@@ -224,7 +238,7 @@ def figure(rows, out_png):
     print(f"wrote {out_png}")
 
 
-def main():
+def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("files", nargs="+")
     ap.add_argument("--links", nargs="*", default=None)
@@ -235,7 +249,7 @@ def main():
     ap.add_argument("--ref", default=None,
                     help="background/empty-room recording of the same room (used only for files "
                          "without 'noactivity' periods)")
-    args = ap.parse_args()
+    args = ap.parse_args(argv)
     ref = load_reference(args.ref, args.links) if args.ref else None
 
     Path("results").mkdir(exist_ok=True)
