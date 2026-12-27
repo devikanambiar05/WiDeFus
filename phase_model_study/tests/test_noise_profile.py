@@ -10,7 +10,7 @@ import pytest
 from core import impairments as imp
 from core import noise_measures as nm
 from experiments import noise_profile as npf
-from tests.test_noise_profile_helpers import FS, KNOWN, REAL_LIKE, impaired, make_mock_recording
+from tests.test_noise_profile_helpers import FS, GRID, KNOWN, REAL_LIKE, impaired, make_mock_recording, static_channel
 
 FROZEN_V1 = Path(__file__).parent / "frozen" / "noise_profile_v1_mock.json"
 
@@ -160,10 +160,11 @@ def _same(a, b, path=""):
         assert a == b, path
 
 
-def _profile_of(folder, seconds, seed, params):
-    rec = folder / "mock.mat"
-    make_mock_recording(rec, seconds, seed=seed, params=params)
-    npf.main([str(rec), "--no-ratio", "--out-dir", str(folder / "out")])
+def _profile_of(folder, seconds, seed, params, n=1):
+    recs = [folder / ("mock.mat" if i == 0 else f"mock{i}.mat") for i in range(n)]
+    for i, rec in enumerate(recs):
+        make_mock_recording(rec, seconds, seed=seed + i, params=params)
+    npf.main([*map(str, recs), "--no-ratio", "--out-dir", str(folder / "out")])
     return json.loads((folder / "out" / "noise_profile.json").read_text())
 
 
@@ -185,18 +186,9 @@ def test_end_to_end_recipe_and_version_1_numbers_unchanged(mock_run):
     assert sim["gain_wobble"]["std_rel_per_recording"]["median"] == pytest.approx(0.015, rel=0.15)
     assert sim["gain_wobble"]["corr_between_antennas"] == pytest.approx(0.6, abs=0.15)
     assert sim["bursts"]["moves_conj_phase"] is False
-    assert sim["per_packet_offsets"]["common_phase"].startswith("new and uniform")
+    assert sim["per_packet_offsets"]["common_std_rad_per_recording"] == {"mock.mat": None}        # uniform
     assert sim["per_packet_offsets"]["slope_std_rad_per_subcarrier"]["median"] == pytest.approx(0.02, rel=0.1)
     assert sim["packet_timing"]["packets_per_s"]["median"] == pytest.approx(FS, rel=0.01)
-    w = sim["slow_wander"]["person_still"]
-    grid = np.array(sim["slow_wander"]["grid_hz"])
-    ratios = []
-    for g in (4.0, 8.0, 16.0):                  # one band scatters on 60 s of data; their mean does not
-        i = int(np.flatnonzero(grid == g)[0])
-        assert w["phase_reliable"][i]
-        ratios.append(w["phase_shared_psd"][i] / (2e-5 * (g / 2.0) ** -2))
-    assert np.mean(ratios) == pytest.approx(1.0, abs=0.3)
-
     events = (tmp_path / "out" / "noise_profile_events.csv").read_text().splitlines()
     assert events[0].startswith("kind,file,person,room,antenna")
     assert any(",burst," in l or l.startswith("burst,") for l in events[1:])
@@ -234,17 +226,18 @@ def test_burst_phase_conversion():
     P = np.exp(1j * so * r.standard_normal((n, S)))
     ordinary = np.median([nm.conj_phase_jump(P, k, k + 1) for k in range(20, 380, 7)])
     prof = dict(simulator=dict(
-        receiver_noise=dict(noise_rel_per_recording=dict(median=0.02)),
-        gain_wobble=dict(std_rel_per_recording=dict(median=0.0), corr_between_antennas=None),
+        receiver_noise=dict(noise_rel_per_recording=dict(values=dict(a=0.02))),
+        gain_wobble=dict(std_rel_per_recording=dict(values=dict(a=0.0)), corr_between_antennas=None),
         gain_flicker=dict(windows_per_recording={"a": [[0.0, 0.0]]}, redraw_every_s=2.0),
-        gain_jumps=dict(rate_per_min_per_recording=dict(median=0.0), abs_size_db_icdf=None,
+        gain_jumps=dict(rate_per_min_per_recording=dict(values=dict(a=0.0)), abs_size_db_icdf=None,
                         share_positive=None, shared_by_both_antennas=None),
-        bursts=dict(rate_per_min_per_recording=dict(median=5.0), abs_size_rel_icdf=[0.2] * 21,
+        bursts=dict(rate_per_min_per_recording=dict(values=dict(a=5.0)), abs_size_rel_icdf=[0.2] * 21,
                     share_positive=1.0, moves_conj_phase=True,
                     conj_phase_jump_rad=dict(burst=float(np.median(burst)), ordinary_packet=float(ordinary))),
-        per_packet_offsets=dict(common_phase="new and uniform every packet", slope_std_rad_per_subcarrier={},
+        per_packet_offsets=dict(common_std_rad_per_recording={"a": None}, slope_std_rad_per_subcarrier={},
                                 independent_rad={}),
-        slow_wander=dict(grid_hz=list(nm.PSD_GRID_HZ), person_still={})))
+        slow_wander=dict(grid_hz=list(nm.PSD_GRID_HZ), psd_per_recording={"a": [0.0] * 9}, path_shares=None),
+        recordings=dict(person_still=["a"], empty_room=[])))
     p = imp.params_from_profile(prof)
     assert p["burst_phase_rad"] == pytest.approx(se, rel=0.1)
     assert p["burst_sizes_rel"] == [0.2] * 200
@@ -280,11 +273,44 @@ def test_recipe_closes_the_loop(real_like_run, tmp_path):
     for kind in ("gain_jumps", "bursts"):
         ra, rb = med(sa, kind, "rate_per_min_per_recording"), med(sb, kind, "rate_per_min_per_recording")
         assert abs(rb - ra) < 3 * np.sqrt(ra / 2 + ra / 2.67) + 1, kind
-    wa, wb = sa["slow_wander"]["person_still"], sb["slow_wander"]["person_still"]
-    ga = np.array(sa["slow_wander"]["grid_hz"])
-    band = (ga >= 4) & (ga <= 16)
-    ratio = np.array(wb["phase_shared_psd"])[band] / np.array(wa["phase_shared_psd"])[band]
-    assert np.mean(ratio) == pytest.approx(1.0, abs=0.35)
+    assert p["common_std_rad"] == pytest.approx(REAL_LIKE["common_std_rad"], abs=0.07)
+    assert sb["per_packet_offsets"]["common_std_rad_per_recording"]["mock.mat"] == pytest.approx(p["common_std_rad"], abs=0.07)
+    grid = np.array(nm.PSD_GRID_HZ)
+    band = (grid >= 4) & (grid <= 16)
+    psd = lambda s: np.array(s["slow_wander"]["psd_per_recording"]["mock.mat"], dtype=float)[band]
+    assert np.mean(psd(sa) / np.array(REAL_LIKE["moving_psd"])[band]) == pytest.approx(1.0, abs=0.35)
+    assert np.mean(psd(sb) / psd(sa)) == pytest.approx(1.0, abs=0.4)
+    assert sa["slow_wander"]["path_shares"][0] > 0.45                 # a few patterns, not one per subcarrier
+
+
+def test_moving_part_is_low_rank_and_not_ruled_by_a_faded_subcarrier():
+    """A few moving reflections on a channel with one deep fade. The phase averaged over subcarriers
+    is ruled by the faded one; the moving part and the median are not."""
+    n, rng = int(2 * FS), np.random.default_rng(4)
+    clean = static_channel()
+    clean[12] *= 0.02
+    p = dict(noise_rel=0.025, psd_grid_hz=GRID, moving_psd=REAL_LIKE["moving_psd"], moving_shares=[0.65, 0.25, 0.1])
+    got, med, mean, shares = [], [], [], []
+    for _ in range(20):
+        x, _ = imp.apply_impairments(np.repeat(clean[None], n, axis=0), FS, rng, p)
+        psd, sh = nm.moving_part(x[:, :, 0], x[:, :, 1], FS)
+        got.append(psd)
+        shares.append(sh)
+        med.append(nm.spectra(x[:, :, 0], x[:, :, 1], FS)["phase_sub"])
+        ph = np.unwrap(np.angle(x[:, :, 0] * np.conj(x[:, :, 1])), axis=0)
+        mean.append(nm.band_psd(ph, FS))
+    got, want = np.median(got, axis=0), np.array(p["moving_psd"])
+    assert np.mean(got[1:3] / want[1:3]) == pytest.approx(1.0, abs=0.3)
+    assert np.sum(np.median(shares, axis=0)) > 0.75
+    assert np.median(mean, axis=0)[0] > 5 * np.median(med, axis=0)[0]
+
+
+def test_uniform_and_partly_random_offsets():
+    for std in (None, 0.8, 1.1):
+        x, _ = impaired(8.0, params=dict(noise_rel=0.025, offsets=True, common_std_rad=std))
+        R = np.median([nm.offset_measures(a, b, 0.03)["common_R_rx1"] for a, b in _windows(x)])
+        got = npf.common_std(R)
+        assert got is None if std is None else got == pytest.approx(std, abs=0.05)
 
 
 def _dig(d, keys):

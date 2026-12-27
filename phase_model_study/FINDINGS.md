@@ -265,7 +265,7 @@ The new measures were checked by putting known impairments on a clean channel an
 3. (Bursts, jumps and wobble were redone after the first real run, see section 16.) With the window median as reference, every packet after a gain jump counted as a burst. Bursts now use a running median of 41 packets and are at most 3 ms long.
 4. The correlation of the gain wobble between antennas came out diluted by receiver noise; it is now corrected for it.
 5. The share of one antenna's events also seen on the other is not the probability that an event is on both. The recipe converts it: p = f / (2 - f), rate = 2 r / (1 + p).
-6. Wander spectra below the noise floor were mostly estimation noise. Only bands at least 1.5 times the floor count, the rest are 0, and windows with a gain jump are left out of them. A series made from the recipe now falls to 0 above the last such band instead of staying flat, which had added noise at high frequencies.
+6. (The wander recipe was replaced, see section 17.) Wander spectra below the noise floor were mostly estimation noise. Only bands at least 1.5 times the floor count, the rest are 0, and windows with a gain jump are left out of them. A series made from the recipe now falls to 0 above the last such band instead of staying flat, which had added noise at high frequencies.
 
 Closing the loop on a mock recording (measure, build the simulator parameters from the recipe, simulate, measure again) gives the recipe numbers back.
 
@@ -300,3 +300,15 @@ The first run of the version 2 profile on real data gave two numbers that could 
 **Repeated packets.** exp029 stores 38% of its packets as exact copies of the one before; no other development recording has any. Its noise had looked half as large as the others' for this reason. The version 2 measures leave copies out.
 
 **Still to check.** The moving/static ratio of Experiment 4 is taken from amplitude, so flicker is inside the raw estimate, in the activity and in the still period it is compared with. The normalised estimate has no flicker and gives the same conclusion (well below 1), but the raw numbers should be repeated with the flicker taken out before the paper.
+
+## 17. Slow wander and phase offsets, corrected (27 Dec 2026)
+
+Before handing the recipe over we built a simulated set from the real numbers and ran our own realism check on it. With a person standing still, its phase noise came out 4 to 6 dB too low, and the empty-room set was off as well. Three things were wrong in the recipe:
+
+1. **Averages over subcarriers were ruled by faded ones.** The phase of a subcarrier in a deep fade slips whole turns. In one real window the mean spectrum over the 30 subcarriers was 36000 times the median at 2 Hz. The spectra now use the median subcarrier.
+2. **The slow wander is not independent on every subcarrier.** In the still windows with measurable wander, the strongest pattern over the subcarriers holds about 55% of it and the three strongest about 83% (medians over 13 windows). That is what a few moving reflections do. The recipe now adds 3 slowly wandering paths to the channel instead of a separate phase on each subcarrier. The old version would have hurt PCA-type methods for no real reason.
+3. **The common phase offset is not always uniform.** In the room 1 recordings with a person, the packet-to-packet step has a resultant length of up to about 0.37 (0 is uniform). The recipe now gives the spread per recording. This only matters for the `paper` pipeline; the two-antenna product cancels it either way.
+
+Also changed: values are drawn per recording, not from medians that mix very different recordings, and the realism check no longer calls two unmeasurably small numbers different.
+
+**Check on real data.** We measured each of the 15 real windows, rebuilt it from its own values on its own static channel, and measured it again. Simulated minus real in the middle window: phase per subcarrier within 1.2 dB from 2 to 128 Hz, amplitude per subcarrier within 1.1 dB from 4 to 128 Hz and 2.5 dB low at 2 Hz. Single windows scatter more (up to about 6 dB), mostly where the flicker has more than two levels.

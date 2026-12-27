@@ -32,15 +32,16 @@ import json, numpy as np
 from core import impairments as imp
 
 prof = json.load(open("results/noise_profile.json"))
-p = imp.params_from_profile(prof, condition="person_still")       # or "empty_room"
-noisy, truth = imp.apply_impairments(clean, fs, np.random.default_rng(seed), p)   # clean: (n, 30, 2)
-t_true, t_stamp = imp.packet_times(duration_s, rng=np.random.default_rng(seed + 1),
-                                   **imp.packet_timing_from_profile(prof))
+rng = np.random.default_rng(seed)
+rec = str(rng.choice(imp.recordings(prof, "person_still")))       # or "empty_room"; one per simulated environment
+p = imp.params_from_profile(prof, recording=rec, fs=500.0)        # leave fs out when simulating real packets
+noisy, truth = imp.apply_impairments(clean, 500.0, rng, p)        # clean: (n, 30, 2)
+t_true, t_stamp = imp.packet_times(duration_s, rng=rng, **imp.packet_timing_from_profile(prof, rec))
 ```
 
-`params_from_profile(..., recording="wificsi1_exp018.mat")` takes one recording's values instead
-of the median, so a simulator can draw a recording at random for each simulated environment and
-get the real spread between recordings, not just the typical value.
+Draw one recording per simulated environment and take all its values together. The recordings
+differ a lot, and medians over them give a mix that no recording has: exp019 flickers all the
+time, exp001 almost never. A set drawn this way has the real spread.
 
 Take jumps and bursts from the `simulator` section, not from the version 1 keys `gain_jumps` and
 `bursts` at the top of the JSON. Those are kept unchanged for reference, but most of what they
@@ -140,37 +141,37 @@ same way. Smaller bursts are not seen.
 
 ### slow_wander
 
-Slow changes while nothing moves: for an empty room this is close to nothing; for a person
-standing still it is breathing and small body movements. Given as spectra on `grid_hz`
-(2, 4, ..., 512 Hz), for each condition:
+Slow changes while nobody walks. In an empty room there is next to nothing. With a person standing
+still, breathing and small movements move a few weak reflections.
 
-| Key | Meaning | Unit |
-|---|---|---|
-| `phase_shared_psd` | two-antenna phase, the part all subcarriers share | rad^2/Hz |
-| `phase_independent_psd` | the part that differs per subcarrier | rad^2/Hz |
-| `amp_shared_psd`, `amp_independent_psd` | the same for amplitude relative to its mean | 1/Hz |
-| `*_reliable` | bands where the wander stands clear of the noise | |
-| `block_std` | spread of 0.25 s block means over 2 s (version 1 measures) | rad, relative |
+To simulate it: on each antenna add 3 paths with random lengths (4 to 12 m) and random phases, whose
+complex gain wanders slowly. `psd_per_recording` is the power per Hz of the whole change on
+`grid_hz` (2, 4, ..., 512 Hz), relative to the static power of the channel. Half of it goes to each
+antenna, and `path_shares` splits it over the 3 paths. `core/impairments.colored_noise` makes a
+series with such a spectrum: log-log between bands, flat below 2 Hz, falling to 0 after the last
+band above 0.
 
-The receiver-noise floor (the median of the bands from 128 Hz up) has been taken off. A band
-counts only if the measured spectrum is at least 1.5 times that floor; other bands are 0,
-meaning "nothing measurable", not "measured to be zero". `core/impairments.colored_noise` makes
-a series with this spectrum: log-log between bands, flat below 2 Hz, falling to 0 after the
-last band above 0. Windows that contain a gain jump are left out, because a step would show up
-as slow amplitude wander.
+Do not add a separate phase wander to every subcarrier. All subcarriers see the same few
+reflections, and a subcarrier in a deep fade moves much more than the others. Both come out right
+by themselves when the change is added to the channel. It also matters for the ranking: wander that
+is independent on every subcarrier would be unfair to PCA-type methods.
 
-Limits: one spectrum segment over 2 s is reliable from 2 Hz up. At 2 Hz it reads about 30% low
-for steep spectra, so treat the 2 Hz value as a lower bound. Below 2 Hz use `block_std`. Amplitude
-wander is measured on antenna 1 and the reference implementation applies it to each antenna
-independently; whether the two antennas share it is not measured.
+How it is measured: the slow change of the two-antenna product with the gain of each packet taken
+out, on one scale for all subcarriers, minus the noise floor (median of the bands from 128 Hz up).
+Bands below 1.5 times the floor are 0, meaning "nothing measurable".
+
+Limits: below 2 Hz nothing is measured. At 2 Hz simulated amplitude wander comes out 2 to 3 dB low
+in the middle window. `block_std` has the spread of 0.25 s block means (version 1).
 
 ### per_packet_offsets
 
-A new common phase every packet (uniform, shared by both antennas: `common_R` near 0 means
-uniform), a phase slope across subcarriers shared by both antennas
-(`slope_std_rad_per_subcarrier`, per subcarrier index from the centre), and a small phase per
-antenna per packet (`independent_rad`). The two-antenna product cancels the first two; the third
-survives into it and adds to its noise.
+A new common phase every packet, the same on both antennas. `common_std_rad_per_recording` is its
+spread: a normal angle with that std, or uniform where it is null. In some room 1 recordings it is
+only partly random (about 1.0 to 1.5 rad), in room 2 it is close to uniform. On top come a phase slope
+across subcarriers shared by both antennas (`slope_std_rad_per_subcarrier`, per subcarrier index
+from the centre) and a small phase per antenna (`independent_rad`, not measurable in this data).
+The two-antenna product cancels the common phase and the slope. The offset also drifts slowly
+(over about 200 packets); this is left out, as it cancels too and is small next to the spread.
 
 ### packet_timing
 
@@ -204,7 +205,11 @@ should cover; it is checked in K-D2.
    with them, measure again, and the recipe numbers come back.
 7. The flicker recipe was also checked against the real level changes of all 12 recordings
    (FINDINGS.md section 16).
-8. `colored_noise` follows the recipe spectrum and puts nothing where the recipe has 0.
+8. Slow wander made of a few reflections is measured back on a channel with a deep fade, and its
+   patterns are few. Uniform and partly random offsets are told apart.
+9. 15 real windows were rebuilt from their own measured values: the phase noise per subcarrier matches
+   to about 1 dB from 2 to 128 Hz in the middle window (FINDINGS.md section 17).
+10. `colored_noise` follows the recipe spectrum and puts nothing where the recipe has 0.
 
 ## Running it
 

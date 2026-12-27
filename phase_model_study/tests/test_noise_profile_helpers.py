@@ -17,10 +17,15 @@ KNOWN = dict(noise_rel=0.025, gain_wobble_rel=0.015, gain_wobble_corr=0.6,
 
 # KNOWN has no gain flicker and stays as it is (the frozen version 1 numbers come from it).
 # REAL_LIKE is what the real recordings look like (FINDINGS.md section 16): the gain flickers
-# between two levels on both antennas, little wobble is left, and bursts are on one antenna.
+# between two levels on both antennas, little wobble is left, bursts are on one antenna, a few weak
+# reflections move slowly (section 17), and the common phase offset is not quite uniform.
 REAL_LIKE = dict(KNOWN, gain_wobble_rel=0.004, gain_wobble_corr=0.8,
-                 flicker_windows=[(0.0, 0.0), (0.01, 1.1), (0.1, 1.2), (0.3, 1.15), (0.5, 1.3)], flicker_redraw_s=2.0,
-                 jump_rate_per_min=6.0, jump_shared=0.7, burst_shared=0.0)
+                 
+                 flicker_windows=[(0.0, 0.0), (0.005, 1.0), (0.01, 1.1), (0.02, 1.3), (0.04, 1.2), (0.06, 1.3), (0.08, 1.2),
+                                  (0.1, 1.2), (0.13, 1.3), (0.18, 1.15), (0.3, 1.15), (0.5, 1.3)], flicker_redraw_s=2.0,
+                 jump_rate_per_min=6.0, jump_shared=0.7, burst_shared=0.0,
+                 drift_phase_psd=None, moving_psd=list(2e-3 * (GRID / 2.0) ** -2.5), moving_shares=[0.65, 0.25, 0.1],
+                 common_std_rad=1.05)
 
 
 def static_channel(seed=3, carrier=5.745e9, n_sub=30):

@@ -6,7 +6,8 @@ measured with the same functions (core/noise_measures.py) and the same rules.
 What is compared, and why this way:
 
   spectra    noise and slow wander per Hz, 2 to 128 Hz, for the two-antenna phase and the
-             relative amplitude, per subcarrier and their subcarrier mean. This is what the
+             relative amplitude, of the median subcarrier and of all together, and the slow
+             change of the channel itself ("moving"). This is what the
              methods see after the pipeline, and it does not depend on the rate the simulator
              works at (a 500 Hz simulator needs less noise per sample than real 1550 packets/s
              data for the same noise per Hz, docs/noise_profile.md). This part decides.
@@ -41,10 +42,14 @@ from benchmark.check_contract import read_manifest
 from core import noise_measures as nm
 from experiments.noise_profile import window_extra, window_measures
 
-SPECTRA = ("phase_sub", "phase_common", "amp_sub", "amp_common")
+SPECTRA = ("phase_sub", "phase_common", "amp_sub", "amp_common", "moving")
 SPEC_TOL_DB = 3.0          # a factor 2 in power
+COMMON_TOL_DB = 5.0        # for all subcarriers together: depends on how the few moving reflections happen to add
+                           # up over the subcarriers, and on the flicker, which differs a lot between windows
 SCALAR_TOL = 0.2           # 20 %
 SHARE_TOL = 0.15
+PHASE_FLOOR_RAD = 0.002    # per-antenna phase below this is not measurable: nothing to compare
+RATIO_FLOOR = 0.05         # the real estimator returns 0 for ratios it can not see; do not ask for less
 SIZE_TOL = 0.3
 RATE_FACTOR = 1.5
 
@@ -122,7 +127,7 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
         for i in use:
             r, s = real_spec[key][i], s_med[i] if i < len(s_med) else None
             d = _db(s, r)
-            ok = d is not None and abs(d) <= SPEC_TOL_DB
+            ok = d is not None and abs(d) <= (COMMON_TOL_DB if key.endswith("_common") else SPEC_TOL_DB)
             row("spectrum", f"{key} {grid[i]:g} Hz", r, s, "OK" if ok else ("too high" if d and d > 0 else "too low"),
                 "" if d is None else f"{d:+.1f} dB")
     # what the high and low bands say, in recipe terms
@@ -137,23 +142,23 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
     for key, what in (("amp_sub", "receiver noise (noise_rel)"), ("amp_common", "per-packet gain (gain_flicker gap_db and gain_wobble)"),
                       ("phase_common", "per-antenna phase (independent_rad)")):
         d = band_db(key, hi)
-        if d is not None and abs(d) > SPEC_TOL_DB:
+        if d is not None and abs(d) > (COMMON_TOL_DB if key.endswith("_common") else SPEC_TOL_DB):
             sugg.append(f"{what}: the white floor of {key} is {d:+.1f} dB off; multiply it by "
                         f"{10 ** (-d / 20):.2f}")
-    w = sim["slow_wander"][condition]
-    for i in lo:
-        d = _db(nm.median_spectrum([x["spectra"] for x in calm], "phase_common")[i], real_spec["phase_common"][i])
-        if d is not None and abs(d) > SPEC_TOL_DB and w.get("phase_reliable", [False] * 9)[i]:
-            sugg.append(f"slow phase wander at {grid[i]:g} Hz is {d:+.1f} dB off; scale the shared phase "
-                        f"wander spectrum there by {10 ** (-d / 10):.2f}")
+    wander = [_db(nm.median_spectrum([x["spectra"] for x in calm], "moving")[i], real_spec["moving"][i]) for i in lo]
+    wander = [d for d in wander if d is not None]
+    if wander and abs(np.median(wander)) > SPEC_TOL_DB:
+        d = float(np.median(wander))
+        sugg.append(f"slow wander (slow_wander psd): {d:+.1f} dB off at 2 to 16 Hz; multiply the amplitude of the moving "
+                    f"paths by {10 ** (-d / 20):.2f}")
 
     # per sample
-    def scalar(name, real, key, scale):
+    def scalar(name, real, key, scale, floor=0.0):
         vals = [x[key] for x in X if np.isfinite(x.get(key, np.nan))]
         s = float(np.median(vals)) if vals else None
         want = None if real is None else real * scale
-        ok = s is not None and want and abs(s / want - 1) <= SCALAR_TOL
-        row("per sample", name, want, s, "OK" if ok else ("too high" if s and want and s > want else "too low"),
+        ok = s is not None and want is not None and (abs(s - want) <= SCALAR_TOL * want or max(s, want) < floor)
+        row("per sample", name, want, s, "OK" if ok else ("too high" if s and want is not None and s > want else "too low"),
             f"real {real:.4g} x {scale:.2f}" if real is not None and scale != 1 else "")
     nr = [x for x in X]
     for x in nr:
@@ -162,12 +167,12 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
     scalar("gain shared by both antennas, std in dB", extra["windows"][condition]["shared_gain_std_db"].get("median"),
            "shared_gain_std_db", k)
     scalar("phase slope std", sim["per_packet_offsets"]["slope_std_rad_per_subcarrier"].get("median"), "slope_std_rx1", k)
-    scalar("per-antenna phase", sim["per_packet_offsets"]["independent_rad"].get("median"), "independent_rad", k)
-    cr = [x["common_R_rx1"] for x in X]
-    real_uniform = sim["per_packet_offsets"]["common_phase"].startswith("new and uniform")
-    s_uniform = float(np.median(cr)) < 0.1
-    row("per sample", "common phase new and uniform every packet", real_uniform, s_uniform,
-        "OK" if real_uniform == s_uniform else "differs", f"common_R median {np.median(cr):.3f}")
+    scalar("per-antenna phase", sim["per_packet_offsets"]["independent_rad"].get("median"), "independent_rad", k, PHASE_FLOOR_RAD)
+    names = sim["recordings"][condition]
+    real_R = [sim["per_packet_offsets"]["common_R_per_recording"]["values"][f] for f in names]
+    cr = float(np.median([x["common_R_rx1"] for x in X]))
+    row("per sample", "common phase new every packet (step resultant)", f"{min(real_R):.2f} to {max(real_R):.2f}", cr,
+        "OK" if cr <= max(max(real_R) + 0.05, 0.1) else "too regular", "0 is uniform, 1 is no offset")
 
     # events
     for kind, ev, secs, key in (("gain jumps", jumps, jump_seconds, "gain_jumps"), ("bursts", bursts, seconds, "bursts")):
@@ -204,7 +209,7 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
         q = np.percentile(ratios, [10, 50, 90])
         ra = real_ratio["all"]
         lo_s, hi_s = float(np.min(ratios)), float(np.max(ratios))
-        cover = lo_s <= ra["p10"] and hi_s >= ra["p90"]       # the simulated range spans the real middle 80 %
+        cover = lo_s <= max(ra["p10"], RATIO_FLOOR) and hi_s >= ra["p90"]       # the simulated range spans the real middle 80 %
         row("ratio", "moving/static ratio p10 / median / p90", f"{ra['p10']:.3f} / {ra['median']:.3f} / {ra['p90']:.3f}",
             f"{q[0]:.3f} / {q[1]:.3f} / {q[2]:.3f}", "OK" if cover else "narrower than real",
             f"simulated range {lo_s:.3f} to {hi_s:.3f}; real max {real_ratio['max']:.2f}, share >= 1: "

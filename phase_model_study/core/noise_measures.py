@@ -314,14 +314,44 @@ def band_psd(x, fs, grid=PSD_GRID_HZ):
 
 def spectra(H1, H2, fs):
     """Spectra of a still stretch, all on PSD_GRID_HZ:
-    phase_sub: two-antenna phase per subcarrier (rad^2/Hz), phase_common: its subcarrier mean;
-    amp_sub: amplitude of antenna 1 relative to its mean, per subcarrier (1/Hz), amp_common: mean."""
+      phase_sub     two-antenna phase of the median subcarrier (rad^2/Hz)
+      phase_common  two-antenna phase of all subcarriers together, strong ones counting more
+      amp_sub       amplitude of antenna 1 relative to its mean, median subcarrier (1/Hz)
+      amp_common    the same for its overall level
+      moving        slow change of the channel itself, see moving_part
+    The median over subcarriers, not the mean: a subcarrier in a deep fade has a phase that slips
+    whole turns, and one such subcarrier raised the mean up to 36000 times above the median in real
+    windows (FINDINGS.md section 17)."""
     P = H1 * np.conj(H2)
     ph = np.unwrap(np.angle(P), axis=0)
-    A = np.abs(H1)
-    rel = A / A.mean(axis=0) - 1.0
-    return dict(phase_sub=band_psd(ph, fs), phase_common=band_psd(ph.mean(axis=1), fs),
-                amp_sub=band_psd(rel, fs), amp_common=band_psd(rel.mean(axis=1), fs))
+    turned = P * np.exp(-1j * np.angle(np.mean(P, axis=0)))
+    common = np.unwrap(np.angle(turned.sum(axis=1)))
+    rel = np.abs(H1) / np.abs(H1).mean(axis=0) - 1.0
+    per_sub = lambda x: [float(v) for v in np.median([band_psd(x[:, m], fs) for m in range(x.shape[1])], axis=0)]
+    return dict(phase_sub=per_sub(ph), phase_common=band_psd(common, fs),
+                amp_sub=per_sub(rel), amp_common=band_psd(rel.mean(axis=1), fs),
+                moving=moving_part(H1, H2, fs)[0])
+
+
+def moving_part(H1, H2, fs, slow_hz=16.0):
+    """Slow change of the channel while nobody walks: breathing and small movements move a few weak
+    reflections. In P = H1 conj(H2), with the gain of each packet taken out, that is a small complex
+    term added to the static value, on one scale for all subcarriers (a phase per subcarrier is not:
+    the same reflection turns the phase of a faded subcarrier much further).
+    Returns (spectrum, shares): the power per Hz of the change relative to the static power, on
+    PSD_GRID_HZ and with the noise floor still in it, and the shares of the 3 strongest patterns
+    over the subcarriers below slow_hz (None when that part is under 3 x the noise)."""
+    P = H1 * np.conj(H2)
+    P = P / np.mean(np.abs(H1) ** 2 + np.abs(H2) ** 2, axis=1)[:, None]
+    power = np.mean(np.abs(P.mean(axis=0)) ** 2)
+    psd = np.array(band_psd(P.real, fs)) + np.array(band_psd(P.imag, fs))
+    b = max(int(fs / (2 * slow_hz)), 1)
+    n = len(P) // b
+    Q = P[: n * b].reshape(n, b, -1).mean(axis=1)
+    e = np.linalg.svd(Q - Q.mean(axis=0), compute_uv=False) ** 2
+    noise = np.sum(np.mean(np.abs(np.diff(P, axis=0)) ** 2, axis=0)) / 2 / b * (n - 1)
+    shares = [float(v) for v in e[:3] / e.sum()] if e.sum() > 3 * noise else None
+    return [float(v) for v in psd / power], shares
 
 
 # ---- summaries -------------------------------------------------------------------------------

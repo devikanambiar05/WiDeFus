@@ -127,6 +127,7 @@ def window_extra(H1, H2, fs, phase_white_rad):
               for s, e, ms, size, signed, ant in nm.single_antenna_bursts(A1, A2, fs)]
     x["n_bursts"] = len(events)
     x["spectra"] = nm.spectra(H1, H2, fs)
+    x["moving_shares"] = nm.moving_part(H1, H2, fs)[1]
     return x, events
 
 
@@ -308,8 +309,13 @@ def extra_summary(v2):
         c = [x for x in rows if not x.get("has_jump")]
         return c or rows
     out["spectra"] = {g: {k: nm.median_spectrum([x["spectra"] for x in calm(rows)], k)
-                          for k in ("phase_sub", "phase_common", "amp_sub", "amp_common")}
+                          for k in ("phase_sub", "phase_common", "amp_sub", "amp_common", "moving")}
                       for g, rows in groups.items()}
+    out["moving_per_recording"] = {f: nm.median_spectrum([x["spectra"] for x in calm([x for x in X if x["file"] == f])], "moving")
+                                   for f in files}
+    shares = [x["moving_shares"] for x in X if x["moving_shares"]]
+    out["moving_shares"] = [float(v) for v in np.median(shares, axis=0)] if shares else None
+    out["common_R_per_recording"] = _per_recording(per_file_median(lambda x: (x["common_R_rx1"] + x["common_R_rx2"]) / 2))
     out["spectra"]["windows_used"] = {g: len(calm(rows)) for g, rows in groups.items()}
     out["spectra"]["grid_hz"] = list(nm.PSD_GRID_HZ)
     out["timing"] = dict(packets_per_s=_per_recording({f: v2["timing"][f].get("packets_per_s") for f in files}),
@@ -321,33 +327,24 @@ def extra_summary(v2):
     return out
 
 
-def _wander(spec, S=30, margin=1.5):
-    """Slow wander from measured spectra: take off the white floor (median of the bands from
-    128 Hz up, where nothing else is left) and split into a part shared by all subcarriers and an
-    independent part per subcarrier (the subcarrier mean keeps 1/S of the independent part).
-    Only bands where the measured spectrum is at least `margin` times its floor count: below that
-    the wander is buried in the noise and the difference is mostly estimation noise (checked on
-    known spectra, docs/noise_profile.md), so those bands are set to 0 and listed as not reliable."""
-    grid = np.array(nm.PSD_GRID_HZ)
-    out = {}
-    for q in ("phase", "amp"):
-        sub = np.array([np.nan if v is None else v for v in spec.get(f"{q}_sub", [])], dtype=float)
-        com = np.array([np.nan if v is None else v for v in spec.get(f"{q}_common", [])], dtype=float)
-        if sub.size == 0:
-            continue
-        hi = grid >= 128
-        with np.errstate(all="ignore"):
-            f_sub, f_com = np.nanmedian(sub[hi]), np.nanmedian(com[hi])
-            ok_sub, ok_com = sub >= margin * f_sub, com >= margin * f_com
-            sub_w = np.where(ok_sub, np.clip(sub - f_sub, 0, None), 0.0)
-            com_w = np.where(ok_com, np.clip(com - f_com, 0, None), 0.0)
-            indep = np.clip((sub_w - com_w) * S / (S - 1), 0, None)
-            shared = np.clip(com_w - indep / S, 0, None)
-        clean = lambda a: [None if not np.isfinite(v) else float(v) for v in a]
-        out[f"{q}_shared_psd"], out[f"{q}_independent_psd"] = clean(shared), clean(indep)
-        out[f"{q}_reliable"] = [bool(a or b) for a, b in zip(ok_sub, ok_com)]
-        out[f"{q}_white_floor_sub"] = None if not np.isfinite(np.nanmedian(sub[hi])) else float(np.nanmedian(sub[hi]))
-    return out
+def _moving(spec, margin=1.5):
+    """The measured moving spectrum without its noise floor (the median of the bands from 128 Hz up,
+    where nothing else is left). Only bands at least `margin` times the floor count: below that the
+    difference is mostly estimation noise, and they are set to 0."""
+    if not spec:
+        return None
+    v = np.array([np.nan if x is None else x for x in spec], dtype=float)
+    with np.errstate(all="ignore"):
+        floor = np.nanmedian(v[np.array(nm.PSD_GRID_HZ) >= 128])
+        out = np.where(v >= margin * floor, v - floor, 0.0)
+    return [None if not np.isfinite(x) else float(x) for x in np.where(np.isfinite(v), out, np.nan)]
+
+
+def common_std(R):
+    """Std of the per-packet common phase from the resultant length R of its packet-to-packet step.
+    A normal angle of std s has a step of variance 2 s^2, so R = exp(-s^2). Below R = 0.1 it can not
+    be told from uniform: None."""
+    return float(np.sqrt(-np.log(R))) if R >= 0.1 else None
 
 
 def simulator_recipe(profile):
@@ -359,13 +356,15 @@ def simulator_recipe(profile):
     nr = x["noise_rel_per_recording"]
     snr = {f: float(-10 * np.log10(2 * v ** 2)) for f, v in nr["values"].items() if v > 0}
     win = x["windows"]
-    common_R = win["empty_room"]["common_R_rx1"].get("median", win["person_still"]["common_R_rx1"].get("median"))
     burst_jump = bursts["conj_phase_jump"].get("median")
     ordinary = win["person_still"]["conj_phase_jump_ordinary"].get("median") or win["empty_room"]["conj_phase_jump_ordinary"].get("median")
     flick_phase = [win[g]["flicker_phase_ratio"].get("median") for g in ("person_still", "empty_room")]
     flick_phase = [v for v in flick_phase if v is not None]
     return dict(
-        how_to_use="docs/noise_profile.md; reference implementation core/impairments.py",
+        how_to_use="docs/noise_profile.md; reference implementation core/impairments.py. Draw one recording per "
+                   "simulated environment and take all its values: recordings differ, and their medians mix them",
+        recordings=dict(empty_room=[f for f in x["flicker_windows"] if profile["per_file"][f]["person"].startswith("none")],
+                        person_still=[f for f in x["flicker_windows"] if not profile["per_file"][f]["person"].startswith("none")]),
         receiver_noise=dict(
             model="complex white Gaussian s (N(0,1) + j N(0,1)), added per antenna, packet and subcarrier; "
                   "s = noise_rel x median over subcarriers of the mean |H|, the same s on every subcarrier",
@@ -404,17 +403,26 @@ def simulator_recipe(profile):
             conj_phase_jump_rad=dict(burst=burst_jump, ordinary_packet=ordinary),
             moves_conj_phase=(None if burst_jump is None or ordinary is None else bool(burst_jump > 2 * ordinary)),
             note="detected above 6 robust sigmas on at least half the subcarriers; smaller bursts are not seen"),
-        slow_wander={g: dict(**_wander(x["spectra"][g]), block_std=profile["by_condition"][g])
-                     for g in ("empty_room", "person_still")} | {"grid_hz": list(nm.PSD_GRID_HZ),
-                     "note": "spectra in rad^2/Hz (phase) and 1/Hz (relative amplitude), white floor taken off; "
-                             "below 2 Hz use block_std (spread of 0.25 s block means over 2 s)"},
+        slow_wander=dict(
+            model="a few weak reflections move slowly (breathing, small movements). On each antenna add "
+                  "3 paths with random lengths (4 to 12 m) and random phases, whose complex gain wanders "
+                  "with the spectrum psd / 2, split over the paths by path_shares. psd is power per Hz "
+                  "relative to the antenna's mean static power; half of it goes to each antenna",
+            grid_hz=list(nm.PSD_GRID_HZ),
+            psd_per_recording={f: _moving(v) for f, v in x["moving_per_recording"].items()},
+            path_shares=x["moving_shares"],
+            block_std=profile["by_condition"],
+            note="measured on the two-antenna product; 0 means not measurable above the noise. Below 2 Hz nothing is "
+                 "measured: the 2 Hz value is held"),
         per_packet_offsets=dict(
-            common_phase=("new and uniform every packet, shared by both antennas" if common_R is not None and common_R < 0.1
-                          else "not uniform: see common_R"),
-            common_R=common_R,
+            common_phase="new every packet, the same on both antennas. Spread around a slowly drifting value: a normal "
+                         "angle with std common_std_rad, or uniform where that is null",
+            common_R_per_recording=x["common_R_per_recording"],
+            common_std_rad_per_recording={f: common_std(v) for f, v in x["common_R_per_recording"]["values"].items()},
             slope_std_rad_per_subcarrier=win["person_still"]["slope_std_rx1"],
             independent_rad=win["empty_room"]["independent_rad"] if win["empty_room"]["independent_rad"].get("n")
-            else win["person_still"]["independent_rad"]),
+            else win["person_still"]["independent_rad"],
+            note="the slow drift is left out: it cancels in the two-antenna product and is small next to the spread"),
         packet_timing=dict(x["timing"], repeat_share_per_recording=x["repeat_share_per_recording"]),
         moving_static_ratio=profile.get("moving_static_ratio"),
     )
@@ -510,7 +518,7 @@ def main(argv=None):
     with open(out / "noise_profile.json", "w") as fh:
         json.dump(profile, fh, indent=2)
     if v2["extra"]:
-        cols = [k for k in v2["extra"][0] if k != "spectra"]
+        cols = [k for k in v2["extra"][0] if k not in ("spectra", "moving_shares")]
         with open(out / "noise_profile_extra.csv", "w", newline="") as fh:
             w = csv.DictWriter(fh, fieldnames=cols, extrasaction="ignore")
             w.writeheader()
@@ -570,7 +578,10 @@ def main(argv=None):
           f"{sim['gain_jumps']['shared_by_both_antennas']}")
     print(f"  single-antenna bursts: rate/min {sim['bursts']['rate_per_min_per_recording']}")
     print(f"  repeated packets: {sim['packet_timing']['repeat_share_per_recording'].get('values')}")
-    print(f"  offsets: {sim['per_packet_offsets']['common_phase']}")
+    print(f"  offset spread per packet, rad (None = uniform): {sim['per_packet_offsets']['common_std_rad_per_recording']}")
+    print(f"  slow wander, patterns: {sim['slow_wander']['path_shares']}")
+    for f, v in sim["slow_wander"]["psd_per_recording"].items():
+        print(f"    {f}: " + " ".join("-" if q is None else f"{q:.1e}" for q in v[:6]) + "  (2 to 64 Hz)")
     print(f"written to {out}/: noise_profile.json, noise_profile_windows.csv, noise_profile_ratio_windows.csv,")
     print("         noise_profile_extra.csv, noise_profile_events.csv")
 

@@ -19,13 +19,13 @@ FS_SIM = 500.0
 def profile(tmp_path_factory):
     from tests.test_noise_profile import _profile_of
     from tests.test_noise_profile_helpers import REAL_LIKE
-    prof = _profile_of(tmp_path_factory.mktemp("prof"), 120.0, 11, REAL_LIKE)
+    prof = _profile_of(tmp_path_factory.mktemp("prof"), 60.0, 11, REAL_LIKE, n=6)    # each has its own moving reflections
     prof["moving_static_ratio"] = dict(all=dict(p10=0.05, median=0.16, p90=0.45, n=100), max=1.2,
                                        share_at_least_1=0.002)
     return prof
 
 
-def make_sim_set(folder, params, n_still=60, ratios=np.linspace(0.04, 0.5, 20), seed=0):
+def make_sim_set(folder, params, n_still=120, ratios=np.linspace(0.04, 0.5, 20), seed=0):
     folder.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(seed)
     clean = np.repeat(static_channel()[None], int(2 * FS_SIM), axis=0)
@@ -67,7 +67,7 @@ def test_noise_not_scaled_to_500_hz_is_found_with_its_correction(profile, tmp_pa
     v = verdicts(res)
     assert v["amp_sub 64 Hz"] == "too high" and v["receiver noise_rel"] == "too high"
     s = [x for x in res["suggestions"] if x.startswith("receiver noise")]
-    assert s and "multiply it by 0.5" in s[0]                 # about sqrt(500 / 1550) = 0.57
+    assert s and float(s[0].split("multiply it by ")[1]) == pytest.approx(np.sqrt(500 / 1550), abs=0.08)
 
 
 def test_missing_jumps_and_a_narrow_ratio_range_are_found(profile, tmp_path):

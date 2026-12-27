@@ -7,16 +7,15 @@ Our tests use it to check that experiments/noise_profile.py measures back what w
 Devika's simulator v2 may copy it or do the same in its own way; nothing in comparison/ uses it.
 
 Order, as in a receiver:
-  1. slow wander (still person: breathing, small movements): common phase of antenna 1, so it
-     shows in the two-antenna phase, and common amplitude of each antenna, both with the
-     measured spectra
+  1. slow wander (still person: breathing, small movements): a few weak reflections whose complex
+     gain wanders with the measured spectrum, added to each antenna
   2. receiver noise: complex white Gaussian, the same absolute level on every subcarrier,
      independent per antenna
   3. gain, the same factor on all subcarriers of an antenna: the flicker between two levels (both
      antennas at once), a small per-packet wobble (correlated between the antennas) and sudden
      jumps (shared by both antennas or on one)
   4. bursts: single packets whose amplitude is off on all subcarriers of one antenna
-  5. per-packet offsets: a new common phase every packet and a phase slope across subcarriers,
+  5. per-packet offsets: a new common phase every packet (uniform, or with a spread) and a phase slope across subcarriers,
      both shared by the two antennas, plus a small independent phase per antenna
 Packet times (rate, lost-packet gaps, 1 ms timestamps) come from packet_times().
 
@@ -85,19 +84,17 @@ def apply_impairments(clean, fs, rng, p):
     truth = dict(jumps=[], bursts=[], flicker=[])
 
     # 1. slow wander
-    if p.get("drift_phase_psd") is not None:
+    if p.get("moving_psd") is not None:
+        half = [None if v is None else v / 4 for v in p["moving_psd"]]     # half per antenna, half of that per real and imaginary part
+        m = np.arange(S) * p.get("subcarrier_spacing_hz", 1.25e6)
+        for a in range(2):
+            size = np.sqrt(np.mean(np.abs(clean[:, :, a].mean(axis=0)) ** 2))
+            for share in np.asarray(p["moving_shares"]) / np.sum(p["moving_shares"]):
+                path = np.exp(-2j * np.pi * (m * rng.uniform(4, 12) / 3e8 + rng.random()))
+                z = colored_noise(n, fs, p["psd_grid_hz"], half, rng) + 1j * colored_noise(n, fs, p["psd_grid_hz"], half, rng)
+                x[:, :, a] += np.sqrt(share) * size * z[:, None] * path[None, :]
+    if p.get("drift_phase_psd") is not None:           # a plain phase drift between the antennas (tests only)
         x[:, :, 0] *= np.exp(1j * colored_noise(n, fs, p["psd_grid_hz"], p["drift_phase_psd"], rng))[:, None]
-    if p.get("drift_amp_psd") is not None:
-        for a in range(2):
-            x[:, :, a] *= (1 + colored_noise(n, fs, p["psd_grid_hz"], p["drift_amp_psd"], rng))[:, None]
-    # the part that differs between subcarriers (phase on antenna 1, amplitude on both)
-    if p.get("drift_phase_indep_psd") is not None:
-        for m in range(S):
-            x[:, m, 0] *= np.exp(1j * colored_noise(n, fs, p["psd_grid_hz"], p["drift_phase_indep_psd"], rng))
-    if p.get("drift_amp_indep_psd") is not None:
-        for a in range(2):
-            for m in range(S):
-                x[:, m, a] *= 1 + colored_noise(n, fs, p["psd_grid_hz"], p["drift_amp_indep_psd"], rng)
 
     # 2. receiver noise, relative to each antenna's median subcarrier amplitude
     if p.get("noise_rel", 0) > 0:
@@ -143,7 +140,8 @@ def apply_impairments(clean, fs, rng, p):
     # 5. per-packet offsets
     if p.get("offsets", False):
         m = np.arange(S) - (S - 1) / 2
-        common = rng.uniform(-np.pi, np.pi, n)[:, None]
+        common = (rng.uniform(-np.pi, np.pi, n) if p.get("common_std_rad") is None
+                  else p["common_std_rad"] * rng.standard_normal(n))[:, None]
         slope = p.get("slope_std", 0.0) * rng.standard_normal(n)[:, None] * m[None, :]
         for a in range(2):
             own = p.get("independent_rad", 0.0) * rng.standard_normal(n)[:, None]
@@ -151,13 +149,10 @@ def apply_impairments(clean, fs, rng, p):
     return x, truth
 
 
-def _value(entry, recording):
-    """A per-recording entry of the recipe: that recording's value, else the median."""
-    if entry is None:
-        return None
-    if recording is not None:
-        return entry["values"][recording]
-    return entry.get("median")
+def _value(entry, names):
+    """Median over the named recordings of a per-recording entry of the recipe."""
+    v = [entry["values"][f] for f in names if f in entry["values"]] if entry else []
+    return float(np.median(v)) if v else None
 
 
 def _sizes(icdf, share_positive, n=200):
@@ -175,33 +170,44 @@ def _even(pairs, n=40):
     return [pairs[int((i + 0.5) * len(pairs) / n)] for i in range(n)] if pairs else []
 
 
+def recordings(profile, condition="person_still"):
+    """Names of the recordings of a condition ('person_still' or 'empty_room'), to draw from."""
+    return list(profile["simulator"]["recordings"][condition])
+
+
 def params_from_profile(profile, condition="person_still", recording=None, fs=None):
-    """apply_impairments() parameters from noise_profile.json (version 2). condition picks the
-    slow wander: 'empty_room' (receiver only) or 'person_still' (adds breathing and small
-    movements). recording picks one recording's values (names as in source.files); None takes
-    the median over recordings. Packet timing is separate: see packet_timing_from_profile().
+    """apply_impairments() parameters from noise_profile.json (version 2).
+
+    recording: one name from recordings(profile, condition). This is the way to use it: draw one
+    recording per simulated environment and take all its values. With None you get the medians over
+    the recordings of the condition, which is fine for a quick look, but recordings differ a lot
+    (the flicker of exp019 against exp001) and a median is a mix that no recording has.
+    Packet timing is separate: see packet_timing_from_profile().
 
     fs: the rate the simulator works at, if it is not the real packet rate (about 1550/s).
     The profile is per packet. A simulator at 500 Hz needs less noise per sample to give the
     same noise per Hz, which is what the methods see after the pipeline (real windows are
     low-passed at 200 Hz and brought to 500 Hz). So everything that is new every packet
     (receiver noise, flicker gap, gain wobble, phase slope and per-antenna phase, burst size) is
-    scaled by sqrt(fs / packet rate). Event rates, jump sizes, shares and wander spectra (per Hz) stay."""
+    scaled by sqrt(fs / packet rate). Event rates, jump sizes, shares and the wander spectrum (per
+    Hz) stay, and so does the common phase offset, which is not small."""
     sim = profile["simulator"]
-    j, b, o = sim["gain_jumps"], sim["bursts"], sim["per_packet_offsets"]
+    j, b, o, w = sim["gain_jumps"], sim["bursts"], sim["per_packet_offsets"], sim["slow_wander"]
+    names = [recording] if recording is not None else recordings(profile, condition)
+    if not names:
+        raise ValueError(f"the profile has no {condition} recording")
     flick = sim["gain_flicker"]["windows_per_recording"]
-    pairs = flick[recording] if recording is not None else [v for f in flick.values() for v in _even(f)]
-    w = sim["slow_wander"][condition]
-    val = lambda e: _value(e, recording)
+    val = lambda e: _value(e, names)
     b_phase = b["conj_phase_jump_rad"]
     k = 1.0
     if fs is not None:
-        rate = _value(sim["packet_timing"]["packets_per_s"], recording)
-        rate *= 1 - (_value(sim["packet_timing"]["repeat_share_per_recording"], recording) or 0.0)
+        rate = val(sim["packet_timing"]["packets_per_s"]) * (1 - (val(sim["packet_timing"]["repeat_share_per_recording"]) or 0.0))
         k = float(np.sqrt(fs / rate))
+    psd = [[np.nan if v is None else v for v in w["psd_per_recording"][f]] for f in names]
+    std = [o["common_std_rad_per_recording"][f] for f in names]
     p = dict(
         noise_rel=val(sim["receiver_noise"]["noise_rel_per_recording"]) or 0.0,
-        flicker_windows=[(share, gap * k) for share, gap in pairs],
+        flicker_windows=[(share, gap * k) for f in names for share, gap in (flick[f] if len(names) == 1 else _even(flick[f]))],
         flicker_redraw_s=sim["gain_flicker"]["redraw_every_s"],
         gain_wobble_rel=val(sim["gain_wobble"]["std_rel_per_recording"]) or 0.0,
         gain_wobble_corr=sim["gain_wobble"]["corr_between_antennas"] or 0.0,
@@ -215,12 +221,13 @@ def params_from_profile(profile, condition="person_still", recording=None, fs=No
         # median |angle| over subcarriers, 0.6745 x the std for Gaussian phase, and variances add
         burst_phase_rad=(float(np.sqrt(max(b_phase["burst"] ** 2 - b_phase["ordinary_packet"] ** 2, 0)) / 0.6745)
                          if b["moves_conj_phase"] else 0.0),
-        offsets=o["common_phase"].startswith("new and uniform"),
+        offsets=True,
+        common_std_rad=None if None in std else float(np.median(std)),
         slope_std=o["slope_std_rad_per_subcarrier"].get("median", 0.0),
         independent_rad=o["independent_rad"].get("median", 0.0),
-        psd_grid_hz=sim["slow_wander"]["grid_hz"],
-        drift_phase_psd=w.get("phase_shared_psd"), drift_amp_psd=w.get("amp_shared_psd"),
-        drift_phase_indep_psd=w.get("phase_independent_psd"), drift_amp_indep_psd=w.get("amp_independent_psd"),
+        psd_grid_hz=w["grid_hz"],
+        moving_psd=[float(v) if np.isfinite(v) else None for v in _nanmedian(psd)],
+        moving_shares=w["path_shares"] or [1.0],
     )
     for key in ("noise_rel", "gain_wobble_rel", "slope_std", "independent_rad", "burst_phase_rad"):
         p[key] = p[key] * k
@@ -228,11 +235,17 @@ def params_from_profile(profile, condition="person_still", recording=None, fs=No
     return p
 
 
+def _nanmedian(rows):
+    rows = np.asarray(rows, dtype=float)
+    return [float(np.median(c[np.isfinite(c)])) if np.isfinite(c).any() else np.nan for c in rows.T]
+
+
 def packet_timing_from_profile(profile, recording=None):
     """packet_times() arguments (rate_hz, gaps_per_min, gap_ms, resolution_ms) from the recipe."""
     t = profile["simulator"]["packet_timing"]
+    names = [recording] if recording is not None else list(t["packets_per_s"]["values"])
     gap_icdf = t.get("gap_ms_icdf")
     gaps = (list(np.interp((np.arange(100) + 0.5), np.linspace(0, 100, len(gap_icdf)), gap_icdf))
             if gap_icdf else [11.0])
-    return dict(rate_hz=_value(t["packets_per_s"], recording), gaps_per_min=_value(t["gaps_per_min"], recording) or 0.0,
-                gap_ms=gaps, resolution_ms=_value(t["resolution_ms"], recording) or 1.0)
+    return dict(rate_hz=_value(t["packets_per_s"], names), gaps_per_min=_value(t["gaps_per_min"], names) or 0.0,
+                gap_ms=gaps, resolution_ms=_value(t["resolution_ms"], names) or 1.0)
