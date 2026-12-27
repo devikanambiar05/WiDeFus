@@ -8,7 +8,7 @@ Nothing below changes after the first comparison run. If something has to change
 ## Setup
 
 - **World:** physical mode only. Paper mode is shown as one extra row and is never part of the ranking.
-- **Main condition:** 2 antennas, per-packet offsets on, noise, slow drift, gain jumps and bursts on, at the sizes in `phase_model_study/results/noise_profile.json`. Use the empty-room numbers as the noise floor and the person-still numbers for extra slow wander when the person is not moving.
+- **Main condition:** 2 antennas, per-packet offsets on, noise, slow drift, gain flicker, gain jumps and bursts on, at the sizes in the `simulator` section of `phase_model_study/results/noise_profile.json` (flicker added 27 Dec 2026, FINDINGS.md section 16). Use the empty-room numbers as the noise floor and the person-still numbers for extra slow wander when the person is not moving.
 - **Person vs room strength (moving/static ratio):** sampled from 0.05 to 0.5. Real data has median 0.16 and 90% of windows below 0.46.
 - **Main pipeline:** conj (P = H_rx1 x conj(H_rx2), unwrap, low-pass at the band's top edge (200 Hz), difference).
 - **Target:** the same pipeline run on noise-free, offset-free CSI.

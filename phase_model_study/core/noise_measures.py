@@ -22,6 +22,9 @@ JUMP_SIDE_S = 0.1
 BURST_Z = 6.0
 BURST_MAX_MS = 3.0     # longer events are level steps (gain jumps) seen inside a window, not bursts
 BURST_LOCAL_PACKETS = 41   # running-median length for the local level (about 26 ms at 1550 packets/s)
+FLICKER_MIN_DB = 0.3       # shared level steps above this are flicker (real steps sit at 0.5 dB and up,
+                           # ordinary packet-to-packet changes have a std of about 0.06 dB)
+DB_PER_LN = 20 / np.log(10)
 
 
 def robust_std(x, axis=None):
@@ -36,67 +39,111 @@ def circ_std(x, axis=0):
     return np.sqrt(-2.0 * np.log(np.clip(R, 1e-12, 1.0)))
 
 
-# ---- per-packet gain wobble ------------------------------------------------------------------
+def new_packets(H1, H2):
+    """False for packets that are an exact copy of the one before on both antennas. One recording
+    (exp029) stores 38 % of its packets twice, which halves its apparent noise."""
+    same = (H1[1:] == H1[:-1]).all(axis=1) & (H2[1:] == H2[:-1]).all(axis=1)
+    return np.r_[True, ~same]
 
-def gain_wobble(A):
-    """Per-packet change of the overall level (all subcarriers together) of one antenna.
 
-    A: (n, S) amplitudes. rel = A / mean - 1 per subcarrier. The subcarrier mean c(t) of rel
-    holds the common wobble j plus white noise averaged over S subcarriers. With w the white
-    noise per subcarrier, robust std of diff(c) / sqrt(2) = sqrt(j^2 + mean(w^2) / S), and the
-    per-subcarrier value is sqrt(w^2 + j^2), so j^2 = (raw^2 - white^2) / (1 - 1/S).
-    Robust std, so a burst packet does not count as wobble.
-    Returns (wobble_rel, diff(c), raw) ; diff(c) and raw are used for the correlation between
-    antennas (wobble_correlation).
+# ---- per-packet gain: flicker and wobble -----------------------------------------------------
+
+def level_steps(A):
+    """Packet-to-packet change of the overall level (all subcarriers together) of one antenna,
+    as a natural log, so 0.115 is 1 dB."""
+    return np.diff(np.log(np.maximum((A / A.mean(axis=0)).mean(axis=1), 1e-12)))
+
+
+def gain_measures(A1, A2):
+    """Per-packet gain changes of a two-antenna stretch. A1, A2: (n, S) amplitudes.
+
+    The receiver switches between a few fixed gain levels, about 1 dB apart, from one packet to the
+    next, on both antennas at once (FINDINGS.md section 16). This splits every packet-to-packet
+    level step into
+      flicker  steps above FLICKER_MIN_DB (or 5 x the noise, if that is larger) that both antennas
+               make the same way. The noise is taken from the difference of the two antennas, where
+               shared gain cancels, so it stays right however often the gain switches.
+      calm     small steps on both antennas: receiver noise plus the gain wobble.
+    Steps of one antenna only are neither (see burst_events).
+
+    Returns
+      flicker_steps         share of packets with a flicker step
+      flicker_share         p: share of packets on the less common of two levels, from
+                            flicker_steps = 2 p (1 - p), which holds when every packet is an
+                            independent draw (true in every real recording with much flicker,
+                            except exp019, which has a regular pattern)
+      flicker_gap_db        distance of the two levels that gives the measured power,
+                            p (1 - p) gap^2 = mean square flicker step / 2
+      wobble_rel            per-packet gain wobble left on calm packets, relative
+      wobble_corr           how much of it the antennas share. The shared part is the covariance
+                            of the two antennas (receiver noise is not shared, so nothing has to be
+                            taken off); NaN when there is no wobble
+      shared_gain_std_db    everything the antennas share per packet, flicker and wobble together
+      is_flicker            (n - 1,) bool, the flicker steps
     """
+    d1, d2 = level_steps(A1), level_steps(A2)
+    both, apart = (d1 + d2) / 2, np.abs(d1 - d2)
+    thr = max(FLICKER_MIN_DB / DB_PER_LN, 5 * robust_std(d1 - d2) / 2)
+    flick = (np.abs(both) > thr) & (apart < np.abs(both))
+    calm = ~flick & (np.abs(d1) < 1.5 * thr) & (np.abs(d2) < 1.5 * thr)
+
+    f = float(flick.mean())
+    out = dict(flicker_steps=f, flicker_share=0.0, flicker_gap_db=float("nan"))
+    if f > 0:
+        power = np.mean(both[flick] ** 2) * f / 2             # variance of an independent draw per packet
+        p = (1 - np.sqrt(max(1 - 2 * f, 0.0))) / 2            # 1/2 when more than half the steps flicker
+        out.update(flicker_share=float(p), flicker_gap_db=float(DB_PER_LN * np.sqrt(power / (p * (1 - p)))))
+
+    shared, own = 0.0, []
+    if calm.sum() > 100:
+        shared = max(float(np.mean(d1[calm] * d2[calm])) / 2, 0.0)
+        for A, d in ((A1, d1), (A2, d2)):
+            own.append(float(np.mean(d[calm] ** 2)) / 2 - np.mean(_sub_noise(A) ** 2) / A.shape[1])
+    wob = max(np.mean(own) if own else 0.0, shared)
+    keep = flick | calm
+    out.update(wobble_rel=float(np.sqrt(wob)), wobble_corr=float(shared / wob) if wob > 0 else float("nan"),
+               shared_gain_std_db=float(DB_PER_LN * np.sqrt(max(np.mean(d1[keep] * d2[keep]) / 2, 0.0))) if keep.any() else 0.0,
+               is_flicker=flick)
+    return out
+
+
+def flicker_phase(P, is_flicker):
+    """Does a flicker step move the two-antenna phase? Median |phase step| of P = H1 conj(H2) at
+    flicker steps over that at the other steps. About 1: it does not. NaN with under 10 steps."""
+    if is_flicker.sum() < 10 or is_flicker.all():
+        return float("nan")
+    step = np.median(np.abs(np.angle(P[1:] * np.conj(P[:-1]))), axis=1)
+    return float(np.median(step[is_flicker]) / np.median(step[~is_flicker]))
+
+
+def _sub_noise(A):
+    """Packet-to-packet noise of each subcarrier, relative to its mean, without the change all
+    subcarriers share. Taking out the subcarrier mean also takes 1/S of the noise, which the
+    factor sqrt(S / (S - 1)) puts back."""
     S = A.shape[1]
-    rel = A / A.mean(axis=0) - 1.0
-    dc = np.diff(rel.mean(axis=1))
-    raw = robust_std(dc) / np.sqrt(2)
-    per_sub = robust_std(np.diff(rel, axis=0), axis=0) / np.sqrt(2)
-    white = np.sqrt(np.mean(per_sub ** 2) / S)
-    wobble = np.sqrt(max(raw ** 2 - white ** 2, 0.0) / (1 - 1 / S))
-    return float(wobble), dc, float(raw)
+    rel = A / A.mean(axis=0)
+    resid = rel / rel.mean(axis=1, keepdims=True)
+    return robust_std(np.diff(resid, axis=0), axis=0) / np.sqrt(2) * np.sqrt(S / (S - 1))
 
 
 def white_noise_rel(A):
     """Receiver noise of one antenna, relative to amplitude: the packet-to-packet amplitude noise
-    of each subcarrier after taking out the common per-packet change (wobble, bursts), median
-    over subcarriers. Taking out the subcarrier mean also removes 1/S of the white noise, which
-    the factor sqrt(S / (S - 1)) puts back. For complex white noise s (N(0,1) + j N(0,1)) this is
-    s / |H| at the median subcarrier: the recipe's noise_rel."""
-    S = A.shape[1]
-    rel = A / A.mean(axis=0) - 1.0
-    resid = rel - rel.mean(axis=1, keepdims=True)
-    per_sub = robust_std(np.diff(resid, axis=0), axis=0) / np.sqrt(2)
-    return float(np.median(per_sub) * np.sqrt(S / (S - 1)))
-
-
-def wobble_correlation(dc1, dc2, raw1=None, w1=None, raw2=None, w2=None):
-    """Correlation of the per-packet wobble of the two antennas (1 = fully shared).
-
-    diff(c) also holds white noise averaged over the subcarriers, which the two antennas do not
-    share, so the plain correlation of diff(c) is lowered by the factor w1 w2 / (raw1 raw2).
-    With raw and wobble given, that factor is taken out. NaN when there is no wobble to correlate.
-    """
-    if np.std(dc1) == 0 or np.std(dc2) == 0:
-        return float("nan")
-    c = float(np.corrcoef(dc1, dc2)[0, 1])
-    if raw1 is None:
-        return c
-    if not (w1 and w2):
-        return float("nan")
-    return float(np.clip(c * raw1 * raw2 / (w1 * w2), -1.0, 1.0))
+    of each subcarrier after taking out the common per-packet change (flicker, wobble, bursts),
+    median over subcarriers. For complex white noise s (N(0,1) + j N(0,1)) this is s / |H| at the
+    median subcarrier: the recipe's noise_rel."""
+    return float(np.median(_sub_noise(A)))
 
 
 # ---- gain jumps ------------------------------------------------------------------------------
 
-def gain_jump_events(H, fs):
+def gain_jump_events(H, fs, average=np.median):
     """Sudden steps of the overall level of one antenna over one still stretch.
 
     Same rule as experiments/noise_profile.gain_jumps (median level in 50 ms blocks, step = median
     of the 0.1 s after minus the 0.1 s before, counted above max(1 dB, 6 x the usual block-to-block
-    noise)), and the same step sizes, with the time of each step added.
+    noise)), and the same step sizes, with the time of each step added. average=np.mean takes block
+    means instead (jump_events uses this): when the flicker spends about half the packets on each of
+    its two levels, a median hops between them and every hop looks like a jump; a mean does not.
     Returns a list of (time_s from the start, size_db with sign).
     """
     g = 20 * np.log10(np.maximum(np.abs(H).mean(axis=1), 1e-12))
@@ -104,11 +151,11 @@ def gain_jump_events(H, fs):
     nb = len(g) // b
     if nb < 8:
         return []
-    gb = np.median(g[: nb * b].reshape(nb, b), axis=1)
+    gb = average(g[: nb * b].reshape(nb, b), axis=1)
     k = max(int(JUMP_SIDE_S / JUMP_BLOCK_S), 1)
     sigma = 1.4826 * np.median(np.abs(np.diff(gb) - np.median(np.diff(gb))))
     thr = max(1.0, 6 * sigma)
-    steps = np.array([np.median(gb[i:i + k]) - np.median(gb[i - k:i]) for i in range(k, nb - k + 1)])
+    steps = np.array([average(gb[i:i + k]) - average(gb[i - k:i]) for i in range(k, nb - k + 1)])
     out, i = [], 0
     while i < len(steps):
         if abs(steps[i]) > thr:
@@ -121,10 +168,36 @@ def gain_jump_events(H, fs):
     return out
 
 
-def match_events(times_a, times_b, tol_s):
-    """For each time in times_a: is there a time in times_b within tol_s?"""
-    tb = np.asarray(times_b, dtype=float)
-    return [bool(tb.size and np.min(np.abs(tb - t)) <= tol_s) for t in times_a]
+def _step_at(H, fs, t_s):
+    """Level step (dB) of one antenna at time t_s: mean of 0.1 s after minus 0.1 s before, leaving
+    out 25 ms on each side, because t_s is a block edge and the step lies up to half a block off."""
+    c, h, skip = int(round(t_s * fs)), max(int(JUMP_SIDE_S * fs), 1), int(JUMP_BLOCK_S / 2 * fs)
+    pre, post = np.abs(H[max(c - skip - h, 0):max(c - skip, 0)]), np.abs(H[c + skip:c + skip + h])
+    if len(pre) == 0 or len(post) == 0:
+        return 0.0
+    db = lambda A: np.mean(20 * np.log10(np.maximum(A.mean(axis=1), 1e-12)))
+    return float(db(post) - db(pre))
+
+
+def _same_way(own, other, share=0.5):
+    """Does the other antenna move in the same direction, by at least `share` as much?"""
+    return own * other > 0 and abs(other) >= share * abs(own)
+
+
+def jump_events(H1, H2, fs):
+    """Gain jumps of a two-antenna stretch, each counted once: (time_s, size_db, antenna), antenna
+    'both', 'rx1' or 'rx2'. A jump found on one antenna is on both if the other antenna's level
+    makes the same step. Asking the detector for it on both antennas missed many shared jumps: real
+    ones are just above its 1 dB threshold and often fall just below it on the other antenna."""
+    out = []
+    for a, (own, other) in enumerate(((H1, H2), (H2, H1))):
+        for t, size in gain_jump_events(own, fs, np.mean):
+            size = _step_at(own, fs, t) or size                   # not blurred by the block it lies in
+            both = _same_way(size, _step_at(other, fs, t))
+            if both and any(ant == "both" and abs(t - u) <= 3 * JUMP_SIDE_S for u, _, ant in out):
+                continue                                          # already found on antenna 1
+            out.append((t, size, "both" if both else f"rx{a + 1}"))
+    return sorted(out)
 
 
 # ---- bursts ----------------------------------------------------------------------------------
@@ -162,9 +235,18 @@ def burst_events(A, fs, max_ms=None, local_packets=None):
     return out
 
 
-def burst_overlaps(events_a, events_b, slack=1):
-    """For each burst in events_a: does a burst in events_b overlap it (within slack packets)?"""
-    return [any(sb < e + slack and s - slack < eb for sb, eb, *_ in events_b) for s, e, *_ in events_a]
+def single_antenna_bursts(A1, A2, fs, side=20):
+    """Bursts of one antenna alone: (start, end, length_ms, size_rel, signed_rel, antenna).
+    A burst that the other antenna makes too is a gain change of the receiver and belongs to the
+    flicker (gain_measures). In the 12 real recordings that was nearly all of them."""
+    out = []
+    for a, (own, other) in enumerate(((A1, A2), (A2, A1))):
+        for s, e, ms, size, signed in burst_events(own, fs, BURST_MAX_MS, BURST_LOCAL_PACKETS):
+            lv, k = other[max(s - side, 0):e + side].mean(axis=1), s - max(s - side, 0)
+            ref = np.median(np.r_[lv[:k], lv[k + e - s:]])            # ordinary packets around it
+            if not _same_way(signed, float(np.median(lv[k:k + e - s])) / ref - 1):
+                out.append((s, e, ms, size, signed, f"rx{a + 1}"))
+    return sorted(out)
 
 
 def conj_phase_jump(P, s, e, side=5):

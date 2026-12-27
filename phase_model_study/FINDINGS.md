@@ -262,7 +262,7 @@ The new measures were checked by putting known impairments on a clean channel an
 
 1. Receiver noise from the two-antenna phase (`phase_white / sqrt 2`) reads about 11% high, because the per-antenna phase offset adds to it. The recipe uses the amplitude of each antenna after taking out the shared per-packet change, which comes back exactly.
 2. The per-antenna phase offset was divided by sqrt 2 where it needs 2.
-3. With the window median as reference, every packet after a gain jump counted as a burst. Bursts now use a running median of 41 packets and are at most 3 ms long.
+3. (Bursts, jumps and wobble were redone after the first real run, see section 16.) With the window median as reference, every packet after a gain jump counted as a burst. Bursts now use a running median of 41 packets and are at most 3 ms long.
 4. The correlation of the gain wobble between antennas came out diluted by receiver noise; it is now corrected for it.
 5. The share of one antenna's events also seen on the other is not the probability that an event is on both. The recipe converts it: p = f / (2 - f), rate = 2 r / (1 + p).
 6. Wander spectra below the noise floor were mostly estimation noise. Only bands at least 1.5 times the floor count, the rest are 0, and windows with a gain jump are left out of them. A series made from the recipe now falls to 0 above the last such band instead of staying flat, which had added noise at high frequencies.
@@ -270,3 +270,33 @@ The new measures were checked by putting known impairments on a clean channel an
 Closing the loop on a mock recording (measure, build the simulator parameters from the recipe, simulate, measure again) gives the recipe numbers back.
 
 One more thing the hand-off has to say: the profile is per packet at about 1550 packets/s, and a simulator at 500 Hz that adds the same noise per sample puts about 3 times more noise per Hz into the band the methods see (5 dB). Values that are new every packet need scaling by sqrt(500 / 1550), about 0.57 (`core/impairments.params_from_profile(..., fs=500)`). A set simulated that way from the mock's recipe matches the mock within 2 dB in every band from 2 to 128 Hz (`experiments/check_simulator_realism.py`, K-D2); without the scaling, the check finds the noise 5 dB too high and suggests the factor. Limits: the wander spectrum is reliable from 2 Hz up and reads low at 2 Hz; jumps under 1 dB and small bursts are not detected; whether the two antennas share amplitude wander is not measured.
+
+## 16. The receiver gain flickers (27 Dec 2026)
+
+The first run of the version 2 profile on real data gave two numbers that could not be right: up to 1290 bursts per minute in four room 2 recordings, and a wobble correlation of exactly 1.0. The first guess, that rounding in the stored CSI makes the noise estimate 0, was wrong (it was 0 on no subcarrier). The packets themselves showed the cause.
+
+**What it is.** The level of the whole CSI switches between 2 to 4 fixed values, mostly 1.0 to 1.4 dB apart, from one packet to the next. All subcarriers and both antennas switch together (correlation of the steps 0.996 to 0.999 in all 12 recordings). It is frequent in 10 of 12 recordings (rare in exp001 and exp055, both empty rooms) and comes and goes: in one recording the share of packets off the main level can be near 0 in one window and near one half in another. The stored values are whole numbers times one fixed factor (0.5596), so it does not come from the scaling of the CSI tool afterwards but is already in what the card reports. The likely cause is the card's own gain control; we did not prove the mechanism. The step sizes look like ratios of small whole numbers (8/7, 7/6), but shifted sets fitted as well, so we do not claim that.
+
+**What it had been counted as.**
+
+| Old measure | What it really was |
+|---|---|
+| Bursts | 99 to 100% of them in every recording sit on a shared level step. No single-antenna burst in the 15 real windows we looked at |
+| Gain jumps | When each level holds about half the packets, a median hops between them. With block means, exp059 goes from 11.6 to 1.2 jumps per minute and exp018 from 5.4 to 0 |
+| Gain wobble | Partly flicker. The correlation of 1.0 was a robust spread mixed with an ordinary correlation, then clipped |
+
+**What changed.** The flicker is measured on its own and the others count what is left (`core/noise_measures.py`), the recipe has a `gain_flicker` part, and the realism check looks for it. On the real level changes, the recipe matches the spectrum at 32 to 256 Hz within 1.5 dB in 10 of 12 recordings (average over windows). The other two: exp019 flickers in a regular pattern near 130 Hz, and exp055 has a few windows with large changes of another kind. The middle window is matched less well in exp030 (up to 3.9 dB low), exp056 and exp060 (up to 2 dB high), because the flicker differs so much between windows.
+
+**What it does to the pipelines.** Known walking person, moving/static ratio 0.16, flicker share 0.2, gap 1.2 dB, no other noise; in-band error relative to the signal:
+
+| Pipeline | Flicker | Receiver noise alone (0.025) |
+|---|---|---|
+| conj | 0.00 | 0.18 |
+| conj_static_removed | 2.3 | 1.1 |
+| amplitude | 0.06 | 0.01 |
+
+`paper` uses the phase of one antenna, which a gain cannot change either. So the main pipeline is safe and `conj_static_removed` is not: the static part changes by about 1 dB per switch and no longer cancels. Dividing each packet by its overall level removes the flicker completely, but it also changes the signal, so the clean target would have to be made the same way.
+
+**Repeated packets.** exp029 stores 38% of its packets as exact copies of the one before; no other development recording has any. Its noise had looked half as large as the others' for this reason. The version 2 measures leave copies out.
+
+**Still to check.** The moving/static ratio of Experiment 4 is taken from amplitude, so flicker is inside the raw estimate, in the activity and in the still period it is compared with. The normalised estimate has no flicker and gives the same conclusion (well below 1), but the raw numbers should be repeated with the flicker taken out before the paper.

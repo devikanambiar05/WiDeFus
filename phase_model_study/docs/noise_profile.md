@@ -10,7 +10,7 @@ Files:
 | File | What it is |
 |---|---|
 | `results/noise_profile.json` | all numbers. The `simulator` section is the recipe |
-| `results/noise_profile_events.csv` | every gain jump and burst found (time, antenna, size, seen on both) |
+| `results/noise_profile_events.csv` | every gain jump and single-antenna burst found, once each (time, antenna or both, size) |
 | `results/noise_profile_extra.csv` | the version 2 measures per 2 s window |
 | `results/noise_profile_windows.csv` | the version 1 measures per 2 s window (unchanged) |
 | `core/impairments.py` | a reference implementation of the recipe (ours; nothing in `comparison/` needs it) |
@@ -19,8 +19,9 @@ Files:
 ## The recipe in one paragraph
 
 Start from clean CSI of the two antennas (packets x subcarriers x 2). Add, in this order:
-slow wander (only for a person standing still), receiver noise, a per-packet gain wobble,
-sudden gain jumps, single-packet amplitude bursts, and per-packet phase offsets. Then make
+slow wander (only for a person standing still), receiver noise, the gain flicker, a small
+per-packet gain wobble, a few gain jumps, a few single-antenna bursts, and per-packet phase
+offsets. Then make
 packet times with the measured rate and lost-packet gaps, round them to 1 ms, and resample to
 the uniform grid exactly as the real data is. Each step is one block below.
 
@@ -41,6 +42,10 @@ t_true, t_stamp = imp.packet_times(duration_s, rng=np.random.default_rng(seed + 
 of the median, so a simulator can draw a recording at random for each simulated environment and
 get the real spread between recordings, not just the typical value.
 
+Take jumps and bursts from the `simulator` section, not from the version 1 keys `gain_jumps` and
+`bursts` at the top of the JSON. Those are kept unchanged for reference, but most of what they
+count is the gain flicker (FINDINGS.md section 16).
+
 ## A simulator at 500 Hz
 
 Every number here is per packet, at the real rate of about 1550 packets/s. What the methods see
@@ -49,8 +54,8 @@ the pipeline. The same noise per sample at 500 Hz puts all its power below 250 H
 775 Hz, so it is about 3 times more noise per Hz (5 dB worse) than real data.
 
 So a simulator that works at 500 Hz scales everything that is new every packet by
-sqrt(500 / packet rate), about 0.57: receiver noise, gain wobble, phase slope, per-antenna
-phase and burst size. Event rates, jump sizes, the shares seen on both antennas, the wobble
+sqrt(500 / packet rate), about 0.57: receiver noise, flicker gap, gain wobble, phase slope,
+per-antenna phase and burst size. Event rates, jump sizes, the shares seen on both antennas, the wobble
 correlation and the wander spectra (already per Hz) stay as they are.
 `params_from_profile(prof, fs=500.0)` does this. The other way works too: simulate packets at
 the real rate with real packet times and resample with the same pipeline step as real data.
@@ -75,40 +80,63 @@ about 11% high because it also contains the per-antenna phase offset, so use `no
 SNR here is `|H|^2 / (2 s^2)`, the total noise power. The version 1 `snr_db` used only the
 amplitude part and is 3 dB higher. Same noise, different definition.
 
+### gain_flicker
+
+The biggest amplitude effect in the real data. The receiver switches between a few fixed gain
+levels, mostly 1.0 to 1.4 dB apart, from one packet to the next. All subcarriers and both antennas
+switch together.
+
+To simulate it: for every `redraw_every_s` (2 s) of data draw one `[share, gap_db]` pair from
+`windows_per_recording`. Every packet is then on the upper level with probability `share`,
+independently of the others, and otherwise on the lower one.
+
+- `share` and `gap_db` hold their spread per condition. The share changes a lot over time, from
+  almost 0 to 0.5, which is why the recipe gives pairs from real windows and not one number.
+- `moves_conj_phase` is false on real data: a gain is a positive number, so it cancels in every
+  phase. `paper` and `conj` do not see the flicker at all.
+- `amplitude` sees it directly. `conj_static_removed` sees it strongly: when the gain moves by
+  1 dB, the static part no longer cancels, and what is left of it is as large as the person.
+
+How it is measured: packet-to-packet steps of the overall level above 0.3 dB that both antennas
+make the same way. With independent draws the share of such steps is `2 p (1 - p)`, which gives `p`,
+and the gap is set so that the power is right.
+
+Limits: more than two levels are common, and the pair keeps their total power, not the exact
+levels. exp019 flickers in a regular pattern (about 130 Hz) instead of at random; the recipe does
+not copy that.
+
 ### gain_wobble
 
-Every packet, multiply all subcarriers of an antenna by `(1 + e)`, `e ~ N(0, std_rel)`. The `e`
-of the two antennas are correlated by `corr_between_antennas`. Measured from the per-packet
-change shared by all subcarriers, minus what receiver noise alone would give.
+What is left without the flicker. Every packet, multiply all subcarriers of an antenna by
+`(1 + e)`, `e ~ N(0, std_rel)`. The `e` of the two antennas are correlated by
+`corr_between_antennas`. Measured on packets without a flicker step. The shared part is the
+covariance of the two antennas, which receiver noise does not enter.
 
 ### gain_jumps
 
-Sudden steps of the whole level of an antenna that then stay. Poisson events at
-`rate_per_min_per_recording` (events per minute, not per antenna). Each event is on both antennas
-with probability `shared_by_both_antennas`, else on one of them at random. Size: magnitude drawn
-from `abs_size_db_icdf` (the 0, 5, ..., 100th percentiles; draw u in [0, 100] and interpolate),
-positive with probability `share_positive_events`.
+Steps of the whole level of an antenna that then stay. Poisson events at
+`rate_per_min_per_recording`. Each is on both antennas with probability
+`shared_by_both_antennas`, else on one of them at random. Size: magnitude drawn from
+`abs_size_db_icdf` (the 0, 5, ..., 100th percentiles; draw u in [0, 100] and interpolate),
+positive with probability `share_positive`.
 
-What is measured is per antenna: `f`, the share of one antenna's jumps that also show on the
-other, and `r`, jumps per minute on one antenna. A jump on both antennas is counted on both, so
-the event numbers are `p = f / (2 - f)` and `rate = 2 r / (1 + p)`. The recipe already holds the
-converted values; the raw ones are in `extra.jumps`.
+How they are found: 50 ms block means of the level, a step above max(1 dB, 6 x the level noise).
+Version 1 used block medians, which hop between the two flicker levels when each holds about half
+the packets, and counted every hop as a jump.
 
-Limit: steps below max(1 dB, 6 x the level noise) are not detected (`detection_floor_db`), so
-small steps in the real data may be more common than the recipe says.
+Limit: steps below 1 dB are not detected (`detection_floor_db`), and a fast real change of the
+channel on one antenna can look like a jump of that antenna.
 
 ### bursts
 
-Single packets whose amplitude is off on all subcarriers of an antenna by a relative amount
-(magnitude from `abs_size_rel_icdf`, positive with probability `share_positive_events`), then
-back. Poisson events, shared between the antennas as for jumps (same conversion).
-`moves_conj_phase` says whether a burst also moves the two-antenna phase: it compares the phase
-step at burst packets (`conj_phase_jump_rad.burst`) with ordinary packets. If false, bursts are
-amplitude only and the phase-based methods never see them.
+Single packets off by a relative amount on all subcarriers of ONE antenna (magnitude from
+`abs_size_rel_icdf`, positive with probability `share_positive`), then back. The same change on
+both antennas is flicker and is not counted here. Real data has next to none.
+`moves_conj_phase` compares the phase step at burst packets with ordinary packets.
 
 How they are found: packets where at least half the subcarriers are more than 6 robust sigmas
-from a running median of 41 packets, at most 3 ms long. The running median matters: with the
-window median, every packet after a gain jump looked like a burst. Smaller bursts are not seen.
+from a running median of 41 packets, at most 3 ms long, and the other antenna does not move the
+same way. Smaller bursts are not seen.
 
 ### slow_wander
 
@@ -149,6 +177,8 @@ survives into it and adds to its noise.
 `packets_per_s`, lost-packet gaps (`gaps_per_min`, lengths in `gap_ms_icdf`), `lost_time_share`,
 and the timestamp resolution (1 ms in OPERAnet). `share_same_stamp` is the share of packets with
 the same timestamp as the one before, which follows from 1 ms stamps at about 1500 packets/s.
+`repeat_share_per_recording` is the share of packets that are an exact copy of the one before.
+It is 0 except in exp029 (0.38). Copies are left out of all version 2 measures. Do not simulate them.
 
 ### moving_static_ratio
 
@@ -160,18 +190,21 @@ should cover; it is checked in K-D2.
 
 `tests/test_noise_profile.py`:
 
-1. The version 2 jump and burst rules give the same events and sizes as version 1.
+1. With the version 1 settings, the jump and burst rules give the same events and sizes as version 1.
 2. Known impairments put on a clean channel by `core/impairments.py` are measured back:
-   noise, wobble and its correlation, offsets, each jump, bursts within 10%, and the share of
-   events seen on both antennas.
-3. Plain noise gives no jumps, no wobble and at most one burst per window.
-4. The event conversion `p = f / (2 - f)`, `rate = 2 r / (1 + p)` is exact.
+   noise, wobble and its correlation, offsets, each jump with its antennas, and bursts within 10%.
+3. Flicker with a share of 0.01 to 0.5 is measured back and adds no bursts, jumps or wobble.
+   Plain noise gives none of them.
+4. A 50/50 flicker gives false jumps with the version 1 rule and none with the version 2 rule, and
+   exact copies of packets change nothing.
 5. The whole script on a 60 s mock recording: every version 1 number is identical to the old
    script's output (`tests/frozen/noise_profile_v1_mock.json`), and the recipe holds the injected
    values.
 6. The loop closes: measure the mock, build parameters from its recipe, simulate a new recording
    with them, measure again, and the recipe numbers come back.
-7. `colored_noise` follows the recipe spectrum and puts nothing where the recipe has 0.
+7. The flicker recipe was also checked against the real level changes of all 12 recordings
+   (FINDINGS.md section 16).
+8. `colored_noise` follows the recipe spectrum and puts nothing where the recipe has 0.
 
 ## Running it
 

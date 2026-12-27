@@ -12,9 +12,10 @@ Order, as in a receiver:
      measured spectra
   2. receiver noise: complex white Gaussian, the same absolute level on every subcarrier,
      independent per antenna
-  3. gain: per-packet wobble (correlated between the antennas) and sudden jumps (shared by both
-     antennas or on one), the same factor on all subcarriers of an antenna
-  4. bursts: single packets whose amplitude is off on all subcarriers
+  3. gain, the same factor on all subcarriers of an antenna: the flicker between two levels (both
+     antennas at once), a small per-packet wobble (correlated between the antennas) and sudden
+     jumps (shared by both antennas or on one)
+  4. bursts: single packets whose amplitude is off on all subcarriers of one antenna
   5. per-packet offsets: a new common phase every packet and a phase slope across subcarriers,
      both shared by the two antennas, plus a small independent phase per antenna
 Packet times (rate, lost-packet gaps, 1 ms timestamps) come from packet_times().
@@ -81,7 +82,7 @@ def apply_impairments(clean, fs, rng, p):
     if A != 2:
         raise ValueError("clean must have 2 antennas on the last axis")
     dur = n / fs
-    truth = dict(jumps=[], bursts=[])
+    truth = dict(jumps=[], bursts=[], flicker=[])
 
     # 1. slow wander
     if p.get("drift_phase_psd") is not None:
@@ -104,8 +105,15 @@ def apply_impairments(clean, fs, rng, p):
             s = p["noise_rel"] * np.median(np.abs(clean[:, :, a]).mean(axis=0))
             x[:, :, a] += s * (rng.standard_normal((n, S)) + 1j * rng.standard_normal((n, S)))
 
-    # 3. gain: wobble and jumps
+    # 3. gain: flicker, wobble and jumps
     gain = np.ones((n, 2))
+    if p.get("flicker_windows"):
+        block = max(int(p.get("flicker_redraw_s", 2.0) * fs), 1)
+        for a in range(0, n, block):
+            share, gap_db = p["flicker_windows"][int(rng.integers(len(p["flicker_windows"])))]
+            up = rng.random(min(block, n - a)) < share
+            gain[a:a + block] *= np.where(up, 10 ** (gap_db / 20), 1.0)[:, None]
+            truth["flicker"].append((a, float(share), float(gap_db)))
     if p.get("gain_wobble_rel", 0) > 0:
         rho = float(np.clip(p.get("gain_wobble_corr", 0.0), -1, 1))
         z1, z2 = rng.standard_normal(n), rng.standard_normal(n)
@@ -162,6 +170,11 @@ def _sizes(icdf, share_positive, n=200):
     return list(mags * np.random.default_rng(0).permutation(sign))
 
 
+def _even(pairs, n=40):
+    """n pairs evenly spread over a recording's list, so every recording counts the same."""
+    return [pairs[int((i + 0.5) * len(pairs) / n)] for i in range(n)] if pairs else []
+
+
 def params_from_profile(profile, condition="person_still", recording=None, fs=None):
     """apply_impairments() parameters from noise_profile.json (version 2). condition picks the
     slow wander: 'empty_room' (receiver only) or 'person_still' (adds breathing and small
@@ -172,27 +185,32 @@ def params_from_profile(profile, condition="person_still", recording=None, fs=No
     The profile is per packet. A simulator at 500 Hz needs less noise per sample to give the
     same noise per Hz, which is what the methods see after the pipeline (real windows are
     low-passed at 200 Hz and brought to 500 Hz). So everything that is new every packet
-    (receiver noise, gain wobble, phase slope and per-antenna phase, burst size) is scaled by
-    sqrt(fs / packet rate). Event rates, jump sizes, shares and wander spectra (per Hz) stay."""
+    (receiver noise, flicker gap, gain wobble, phase slope and per-antenna phase, burst size) is
+    scaled by sqrt(fs / packet rate). Event rates, jump sizes, shares and wander spectra (per Hz) stay."""
     sim = profile["simulator"]
     j, b, o = sim["gain_jumps"], sim["bursts"], sim["per_packet_offsets"]
+    flick = sim["gain_flicker"]["windows_per_recording"]
+    pairs = flick[recording] if recording is not None else [v for f in flick.values() for v in _even(f)]
     w = sim["slow_wander"][condition]
     val = lambda e: _value(e, recording)
     b_phase = b["conj_phase_jump_rad"]
     k = 1.0
     if fs is not None:
         rate = _value(sim["packet_timing"]["packets_per_s"], recording)
+        rate *= 1 - (_value(sim["packet_timing"]["repeat_share_per_recording"], recording) or 0.0)
         k = float(np.sqrt(fs / rate))
     p = dict(
         noise_rel=val(sim["receiver_noise"]["noise_rel_per_recording"]) or 0.0,
+        flicker_windows=[(share, gap * k) for share, gap in pairs],
+        flicker_redraw_s=sim["gain_flicker"]["redraw_every_s"],
         gain_wobble_rel=val(sim["gain_wobble"]["std_rel_per_recording"]) or 0.0,
         gain_wobble_corr=sim["gain_wobble"]["corr_between_antennas"] or 0.0,
         jump_rate_per_min=val(j["rate_per_min_per_recording"]) or 0.0,
-        jump_sizes_db=_sizes(j["abs_size_db_icdf"], j["share_positive_events"]),
+        jump_sizes_db=_sizes(j["abs_size_db_icdf"], j["share_positive"]),
         jump_shared=j["shared_by_both_antennas"] if j["shared_by_both_antennas"] is not None else 0.0,
         burst_rate_per_min=val(b["rate_per_min_per_recording"]) or 0.0,
-        burst_sizes_rel=_sizes(b["abs_size_rel_icdf"], b["share_positive_events"]),
-        burst_shared=b["shared_by_both_antennas"] if b["shared_by_both_antennas"] is not None else 0.0,
+        burst_sizes_rel=_sizes(b["abs_size_rel_icdf"], b["share_positive"]),
+        burst_shared=0.0,
         # a burst that moves the two-antenna phase: the extra phase, else none. The measure is a
         # median |angle| over subcarriers, 0.6745 x the std for Gaussian phase, and variances add
         burst_phase_rad=(float(np.sqrt(max(b_phase["burst"] ** 2 - b_phase["ordinary_packet"] ** 2, 0)) / 0.6745)

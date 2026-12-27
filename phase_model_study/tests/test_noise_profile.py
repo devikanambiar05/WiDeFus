@@ -10,7 +10,7 @@ import pytest
 from core import impairments as imp
 from core import noise_measures as nm
 from experiments import noise_profile as npf
-from tests.test_noise_profile_helpers import FS, KNOWN, impaired, make_mock_recording
+from tests.test_noise_profile_helpers import FS, KNOWN, REAL_LIKE, impaired, make_mock_recording
 
 FROZEN_V1 = Path(__file__).parent / "frozen" / "noise_profile_v1_mock.json"
 
@@ -48,11 +48,10 @@ def test_measures_recover_known_impairments():
     rows = []
     for h1, h2 in _windows(x):
         a1, a2 = np.abs(h1), np.abs(h2)
-        w1, d1, r1 = nm.gain_wobble(a1)
-        w2, d2, r2 = nm.gain_wobble(a2)
+        g = nm.gain_measures(a1, a2)
         m, _ = npf.window_measures(h1, h2, FS)
-        rows.append(dict(nr=(nm.white_noise_rel(a1) + nm.white_noise_rel(a2)) / 2, w=(w1 + w2) / 2,
-                         corr=nm.wobble_correlation(d1, d2, r1, w1, r2, w2),
+        rows.append(dict(nr=(nm.white_noise_rel(a1) + nm.white_noise_rel(a2)) / 2, w=g["wobble_rel"],
+                         corr=g["wobble_corr"],
                          **nm.offset_measures(h1, h2, m["phase_white_rad"])))
     med = lambda k: np.nanmedian([r[k] for r in rows])
     assert med("nr") == pytest.approx(KNOWN["noise_rel"], rel=0.06)
@@ -62,25 +61,73 @@ def test_measures_recover_known_impairments():
     assert med("independent_rad") == pytest.approx(KNOWN["independent_rad"], rel=0.3)
     assert med("common_R_rx1") < 0.1
 
-    ev = [nm.gain_jump_events(x[:, :, a], FS) for a in (0, 1)]
-    for a in (0, 1):
-        # the rule merges steps less than 0.2 s apart (it looks 0.1 s to each side): count the same way
-        t = np.sort([t0 for t0, _, ants in truth["jumps"] if a in ants])
-        expected = 1 + int(np.sum(np.diff(t) > 2 * nm.JUMP_SIDE_S)) if len(t) else 0
-        assert len(ev[a]) == expected
-        found = np.array([t0 for t0, _ in ev[a]])
-        assert all(np.min(np.abs(t - f)) < 0.1 for f in found)
-    seen_both = np.mean(nm.match_events([t for t, _ in ev[0]], [t for t, _ in ev[1]], 0.3))
-    true_both = np.mean([len(ants) == 2 for _, _, ants in truth["jumps"] if 0 in ants])
-    assert seen_both == pytest.approx(true_both, abs=0.1)
+    ev = nm.jump_events(x[:, :, 0], x[:, :, 1], FS)
+    # the rule merges steps less than 0.2 s apart (it looks 0.1 s to each side): count the same way
+    t = np.sort([t0 for t0, _, _ in truth["jumps"]])
+    assert len(ev) == 1 + int(np.sum(np.diff(t) > 2 * nm.JUMP_SIDE_S))
+    for t0, size, ants in truth["jumps"]:
+        if np.sum(np.abs(t - t0) < 0.3) > 1:
+            continue                                # two jumps this close share one measured step
+        near = min(ev, key=lambda e: abs(e[0] - t0))
+        assert abs(near[0] - t0) < 0.1 and near[1] == pytest.approx(size, abs=0.3)
+        assert near[2] == ("both" if len(ants) == 2 else f"rx{ants[0] + 1}")
 
-    found = [0, 0]
+    found = [e for h1, h2 in _windows(x) for e in nm.single_antenna_bursts(np.abs(h1), np.abs(h2), FS)]
+    for a in (0, 1):                               # bursts on both antennas are gain flicker, not bursts
+        true = sum(ants == (a,) for _, _, ants in truth["bursts"])
+        assert abs(sum(e[-1] == f"rx{a + 1}" for e in found) - true) <= max(2, 0.1 * true)
+
+
+@pytest.mark.parametrize("share, gap", [(0.01, 1.1), (0.1, 1.2), (0.3, 1.15), (0.5, 1.3)])
+def test_flicker_is_measured_and_does_not_leak_into_the_other_measures(share, gap):
+    """The gain flicker of the real recordings: both antennas switch between two levels. Before it
+    was measured on its own it was counted as hundreds of bursts per minute, as gain jumps and as
+    wobble, with a wobble correlation stuck at 1."""
+    p = dict(noise_rel=0.025, offsets=True, gain_wobble_rel=0.004, gain_wobble_corr=0.6, flicker_windows=[(share, gap)])
+    x, _ = impaired(30.0, params=p)
+    rows, bursts = [], []
     for h1, h2 in _windows(x):
-        for a, h in ((0, h1), (1, h2)):
-            found[a] += len(nm.burst_events(np.abs(h), FS, nm.BURST_MAX_MS, nm.BURST_LOCAL_PACKETS))
-    for a in (0, 1):
-        true = sum(a in ants for _, _, ants in truth["bursts"])
-        assert abs(found[a] - true) <= max(2, 0.1 * true)
+        a1, a2 = np.abs(h1), np.abs(h2)
+        g = nm.gain_measures(a1, a2)
+        g["phase"] = nm.flicker_phase(h1 * np.conj(h2), g.pop("is_flicker"))
+        g["noise"] = nm.white_noise_rel(a1)
+        rows.append(g)
+        bursts += nm.single_antenna_bursts(a1, a2, FS)
+    med = lambda k: float(np.nanmedian([r[k] for r in rows]))
+    assert med("flicker_share") == pytest.approx(share, rel=0.12, abs=0.003)
+    assert med("flicker_gap_db") == pytest.approx(gap, rel=0.05)
+    assert med("wobble_rel") == pytest.approx(0.004, rel=0.15)
+    assert np.mean([r["wobble_corr"] for r in rows]) == pytest.approx(0.6, abs=0.12)
+    assert med("noise") == pytest.approx(0.025, rel=0.05)
+    assert med("phase") == pytest.approx(1.0, abs=0.1)               # gain does not move the phase
+    assert len(bursts) <= 1
+    assert nm.jump_events(x[:, :, 0], x[:, :, 1], FS) == []
+
+
+def test_half_and_half_flicker_is_not_a_gain_jump():
+    """With each level on about half the packets, a median hops between them. The version 1 rule
+    counts the hops as jumps, the version 2 rule (block means) does not, and still finds a real one."""
+    x, _ = impaired(60.0, params=dict(noise_rel=0.025, offsets=True, flicker_windows=[(0.48, 1.3)]))
+    assert len(npf.gain_jumps(x[:, :, 0], FS)) > 10
+    assert nm.jump_events(x[:, :, 0], x[:, :, 1], FS) == []
+    x[int(31 * FS):] *= 10 ** (1.8 / 20)
+    (t, size, ant), = nm.jump_events(x[:, :, 0], x[:, :, 1], FS)
+    assert t == pytest.approx(31, abs=0.06) and size == pytest.approx(1.8, abs=0.2) and ant == "both"
+
+
+def test_exact_copies_of_packets_are_left_out():
+    """exp029 stores 38 % of its packets twice. The measures must be those without the copies."""
+    x, _ = impaired(2.0, params=dict(noise_rel=0.025, offsets=True, independent_rad=0.01))
+    rep = np.repeat(np.arange(len(x)), np.where(np.random.default_rng(2).random(len(x)) < 0.6, 2, 1))
+    m, _ = npf.window_measures(x[:, :, 0], x[:, :, 1], FS)
+    a, _ = npf.window_extra(x[:, :, 0], x[:, :, 1], FS, m["phase_white_rad"])
+    y, fs = x[rep], FS * len(rep) / len(x)
+    m, _ = npf.window_measures(y[:, :, 0], y[:, :, 1], fs)
+    b, _ = npf.window_extra(y[:, :, 0], y[:, :, 1], fs, m["phase_white_rad"])
+    assert a["repeat_share"] == 0 and b["repeat_share"] == pytest.approx(1 - len(x) / len(rep))
+    for k in ("noise_rel_rx1", "noise_rel_rx2", "wobble_rel", "slope_std_rx1", "independent_rad", "shared_gain_std_db"):
+        assert b[k] == pytest.approx(a[k], rel=1e-6), k
+    assert np.allclose(a["spectra"]["phase_sub"], b["spectra"]["phase_sub"], rtol=1e-6, equal_nan=True)
 
 
 def test_nothing_is_invented_on_plain_noise():
@@ -88,21 +135,11 @@ def test_nothing_is_invented_on_plain_noise():
     assert not truth["jumps"] and not truth["bursts"]
     for h1, h2 in _windows(x):
         m, _ = npf.window_measures(h1, h2, FS)
-        assert nm.gain_wobble(np.abs(h1))[0] < 0.004
+        g = nm.gain_measures(np.abs(h1), np.abs(h2))
+        assert g["flicker_share"] == 0 and g["wobble_rel"] < 0.002
         assert nm.offset_measures(h1, h2, m["phase_white_rad"])["independent_rad"] < 0.004
-        assert len(nm.burst_events(np.abs(h1), FS, nm.BURST_MAX_MS, nm.BURST_LOCAL_PACKETS)) <= 1
-    assert nm.gain_jump_events(x[:, :, 0], FS) == []
-
-
-@pytest.mark.parametrize("p", [0.0, 0.3, 0.5, 1.0])
-def test_event_model_turns_antenna_counts_into_events(p):
-    lam = 12.0
-    f = 2 * p / (1 + p)                       # share of one antenna's events seen on both
-    per_antenna = lam * (1 + p) / 2
-    got_p, rates = npf.event_model(dict(share_of_antenna_events_seen_on_both=f,
-                                        rate_per_min_per_antenna=dict(values={"a": per_antenna})))
-    assert got_p == pytest.approx(p)
-    assert rates["values"]["a"] == pytest.approx(lam)
+        assert len(nm.single_antenna_bursts(np.abs(h1), np.abs(h2), FS)) <= 1
+    assert nm.jump_events(x[:, :, 0], x[:, :, 1], FS) == []
 
 
 def _same(a, b, path=""):
@@ -163,7 +200,7 @@ def test_end_to_end_recipe_and_version_1_numbers_unchanged(mock_run):
     events = (tmp_path / "out" / "noise_profile_events.csv").read_text().splitlines()
     assert events[0].startswith("kind,file,person,room,antenna")
     assert any(",burst," in l or l.startswith("burst,") for l in events[1:])
-    assert {"rx1", "rx2"} <= {l.split(",")[4] for l in events[1:]}
+    assert {"both", "rx1", "rx2"} == {l.split(",")[4] for l in events[1:]}
 
 
 def test_heldout_recordings_are_refused(tmp_path):
@@ -199,10 +236,11 @@ def test_burst_phase_conversion():
     prof = dict(simulator=dict(
         receiver_noise=dict(noise_rel_per_recording=dict(median=0.02)),
         gain_wobble=dict(std_rel_per_recording=dict(median=0.0), corr_between_antennas=None),
+        gain_flicker=dict(windows_per_recording={"a": [[0.0, 0.0]]}, redraw_every_s=2.0),
         gain_jumps=dict(rate_per_min_per_recording=dict(median=0.0), abs_size_db_icdf=None,
-                        share_positive_events=None, shared_by_both_antennas=None),
+                        share_positive=None, shared_by_both_antennas=None),
         bursts=dict(rate_per_min_per_recording=dict(median=5.0), abs_size_rel_icdf=[0.2] * 21,
-                    share_positive_events=1.0, shared_by_both_antennas=0.5, moves_conj_phase=True,
+                    share_positive=1.0, moves_conj_phase=True,
                     conj_phase_jump_rad=dict(burst=float(np.median(burst)), ordinary_packet=float(ordinary))),
         per_packet_offsets=dict(common_phase="new and uniform every packet", slope_std_rad_per_subcarrier={},
                                 independent_rad={}),
@@ -212,29 +250,36 @@ def test_burst_phase_conversion():
     assert p["burst_sizes_rel"] == [0.2] * 200
 
 
-def test_recipe_closes_the_loop(mock_run, tmp_path):
-    """Measure the mock, build the simulator parameters from the recipe, simulate a new
-    recording with them and measure it again: the recipe numbers come back."""
-    _, a = mock_run
+@pytest.fixture(scope="module")
+def real_like_run(tmp_path_factory):
+    folder = tmp_path_factory.mktemp("np_real_like")
+    return folder, _profile_of(folder, 120.0, 11, REAL_LIKE)
+
+
+def test_recipe_closes_the_loop(real_like_run, tmp_path):
+    """Measure a recording with the real kinds of noise, build the simulator parameters from the
+    recipe, simulate a new recording with them and measure it again: the recipe comes back."""
+    _, a = real_like_run
     p = imp.params_from_profile(a)
     for k in ("noise_rel", "gain_wobble_rel", "slope_std", "independent_rad"):
-        assert p[k] == pytest.approx(KNOWN[k], rel=0.3), k
-    assert p["offsets"] is True and p["burst_phase_rad"] == 0.0
-    assert all(1.0 <= abs(v) <= 3.0 for v in p["jump_sizes_db"])
+        assert p[k] == pytest.approx(REAL_LIKE[k], rel=0.3), k
+    assert p["offsets"] is True and p["burst_phase_rad"] == 0.0 and p["burst_shared"] == 0.0
+    assert a["simulator"]["gain_flicker"]["moves_conj_phase"] is False
+    assert all(1.0 <= abs(v) <= 3.2 for v in p["jump_sizes_db"])
     pt = imp.packet_timing_from_profile(a)
     assert pt["rate_hz"] == pytest.approx(FS, rel=0.01) and pt["resolution_ms"] == pytest.approx(1.0)
 
-    b = _profile_of(tmp_path, 90.0, 21, p)
+    b = _profile_of(tmp_path, 160.0, 21, p)
     sa, sb = a["simulator"], b["simulator"]
     med = lambda s, *ks: _dig(s, ks)["median"]
     for ks in (("receiver_noise", "noise_rel_per_recording"), ("gain_wobble", "std_rel_per_recording"),
                ("per_packet_offsets", "slope_std_rad_per_subcarrier")):
-        assert med(sb, *ks) == pytest.approx(med(sa, *ks), rel=0.1), ks
-    assert sb["gain_wobble"]["corr_between_antennas"] == pytest.approx(sa["gain_wobble"]["corr_between_antennas"], abs=0.15)
-    for kind, secs in (("gain_jumps", (60, 90)), ("bursts", (60, 90))):
+        assert med(sb, *ks) == pytest.approx(med(sa, *ks), rel=0.15), ks
+    power = lambda s: np.mean([q * (1 - q) * g ** 2 for f in s["gain_flicker"]["windows_per_recording"].values() for q, g in f])
+    assert power(sb) == pytest.approx(power(sa), rel=0.35)           # each window draws its own flicker
+    for kind in ("gain_jumps", "bursts"):
         ra, rb = med(sa, kind, "rate_per_min_per_recording"), med(sb, kind, "rate_per_min_per_recording")
-        tol = 3 * np.sqrt(ra / (secs[0] / 60) + ra / (secs[1] / 60)) + 1
-        assert abs(rb - ra) < tol, kind
+        assert abs(rb - ra) < 3 * np.sqrt(ra / 2 + ra / 2.67) + 1, kind
     wa, wb = sa["slow_wander"]["person_still"], sb["slow_wander"]["person_still"]
     ga = np.array(sa["slow_wander"]["grid_hz"])
     band = (ga >= 4) & (ga <= 16)

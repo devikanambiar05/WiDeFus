@@ -15,6 +15,13 @@ KNOWN = dict(noise_rel=0.025, gain_wobble_rel=0.015, gain_wobble_corr=0.6,
              offsets=True, slope_std=0.02, independent_rad=0.01,
              psd_grid_hz=GRID, drift_phase_psd=2e-5 * (GRID / 2.0) ** -2)
 
+# KNOWN has no gain flicker and stays as it is (the frozen version 1 numbers come from it).
+# REAL_LIKE is what the real recordings look like (FINDINGS.md section 16): the gain flickers
+# between two levels on both antennas, little wobble is left, and bursts are on one antenna.
+REAL_LIKE = dict(KNOWN, gain_wobble_rel=0.004, gain_wobble_corr=0.8,
+                 flicker_windows=[(0.0, 0.0), (0.01, 1.1), (0.1, 1.2), (0.3, 1.15), (0.5, 1.3)], flicker_redraw_s=2.0,
+                 jump_rate_per_min=6.0, jump_shared=0.7, burst_shared=0.0)
+
 
 def static_channel(seed=3, carrier=5.745e9, n_sub=30):
     """Two antennas: a line of sight and 4 other paths with random lengths and strengths."""

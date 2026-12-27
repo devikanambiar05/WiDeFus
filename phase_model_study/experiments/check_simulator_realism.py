@@ -11,13 +11,13 @@ What is compared, and why this way:
              works at (a 500 Hz simulator needs less noise per sample than real 1550 packets/s
              data for the same noise per Hz, docs/noise_profile.md). This part decides.
              High bands (64, 128 Hz) are the white floor: receiver noise on amp_sub and
-             phase_sub, gain wobble on amp_common, per-antenna phase on phase_common.
+             phase_sub, gain flicker and wobble on amp_common, per-antenna phase on phase_common.
              Low bands (2 to 16 Hz) are the slow wander.
-  per sample receiver noise, gain wobble, phase slope and per-antenna phase, compared with
-             the real value scaled to the simulator's rate (sqrt(fs / packet rate)); the
-             wobble correlation between antennas as it is. For reference: the spectra decide.
-  events     gain jumps and bursts per minute (as events, after the conversion of
-             docs/noise_profile.md), the share on both antennas, and their sizes
+  per sample receiver noise, the gain changes both antennas share (flicker and wobble together),
+             phase slope and per-antenna phase, compared with the real value scaled to the
+             simulator's rate (sqrt(fs / packet rate)). For reference: the spectra decide.
+  events     gain jumps and single-antenna bursts per minute, the share of jumps on both
+             antennas, and their sizes
   ratio      moving/static ratio of the moving windows (meta_json 'ratio') against the
              real distribution
 
@@ -39,7 +39,7 @@ import numpy as np
 
 from benchmark.check_contract import read_manifest
 from core import noise_measures as nm
-from experiments.noise_profile import event_model, window_extra, window_measures
+from experiments.noise_profile import window_extra, window_measures
 
 SPECTRA = ("phase_sub", "phase_common", "amp_sub", "amp_common")
 SPEC_TOL_DB = 3.0          # a factor 2 in power
@@ -75,12 +75,10 @@ def measure(still):
         H1, H2 = csi[:, :, 0].astype(np.complex128), csi[:, :, 1].astype(np.complex128)
         m, _ = window_measures(H1, H2, fs)
         x, ev = window_extra(H1, H2, fs, m["phase_white_rad"])
-        J = [nm.gain_jump_events(csi[:, :, a], fs) for a in (0, 1)]
-        for a, other in ((0, 1), (1, 0)):
-            shared = nm.match_events([t for t, _ in J[a]], [t for t, _ in J[other]], 3 * nm.JUMP_SIDE_S)
-            jumps += [dict(antenna=a, size=s, shared=sh) for (_, s), sh in zip(J[a], shared)]
-        x["has_jump"] = bool(J[0] or J[1])
-        bursts += [dict(antenna=e["antenna"], size=e["size"], shared=e["shared"]) for e in ev]
+        J = nm.jump_events(csi[:, :, 0], csi[:, :, 1], fs)
+        jumps += [dict(antenna=ant, size=size) for _, size, ant in J]
+        x["has_jump"] = bool(J)
+        bursts += [dict(antenna=e["antenna"], size=e["size"]) for e in ev]
         x["fs"] = fs
         X.append(x)
         dur = len(csi) / fs
@@ -90,15 +88,9 @@ def measure(still):
 
 
 def _events(ev, seconds):
-    """Per-antenna counts to events, as in the noise profile (p = f / (2 - f), rate = 2 r / (1 + p))."""
-    per_ant = len(ev) / 2 / max(seconds / 60, 1e-9)
-    f = float(np.mean([e["shared"] for e in ev])) if ev else None
-    p, rate = event_model(dict(share_of_antenna_events_seen_on_both=f,
-                               rate_per_min_per_antenna=dict(values={"sim": per_ant})))
-    rate = rate["values"]["sim"] if p is not None else per_ant
-    once = [e for e in ev if e["antenna"] in (0, "rx1") or not e["shared"]]
-    size = float(np.median([abs(e["size"]) for e in once])) if once else None
-    return dict(rate=rate, shared=p, abs_size=size, n=len(ev))
+    return dict(rate=len(ev) / max(seconds / 60, 1e-9), n=len(ev),
+                shared=float(np.mean([e["antenna"] == "both" for e in ev])) if ev else None,
+                abs_size=float(np.median([abs(e["size"]) for e in ev])) if ev else None)
 
 
 def _db(a, b):
@@ -142,7 +134,7 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
         v = [_db(s_med[i], real_spec[key][i]) for i in idx]
         v = [x for x in v if x is not None]
         return float(np.median(v)) if v else None
-    for key, what in (("amp_sub", "receiver noise (noise_rel)"), ("amp_common", "gain wobble (gain_wobble_rel)"),
+    for key, what in (("amp_sub", "receiver noise (noise_rel)"), ("amp_common", "per-packet gain (gain_flicker gap_db and gain_wobble)"),
                       ("phase_common", "per-antenna phase (independent_rad)")):
         d = band_db(key, hi)
         if d is not None and abs(d) > SPEC_TOL_DB:
@@ -166,10 +158,9 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
     nr = [x for x in X]
     for x in nr:
         x["noise_rel"] = (x["noise_rel_rx1"] + x["noise_rel_rx2"]) / 2
-        x["wobble_rel"] = (x["wobble_rel_rx1"] + x["wobble_rel_rx2"]) / 2
     scalar("receiver noise_rel", sim["receiver_noise"]["noise_rel_per_recording"]["median"], "noise_rel", k)
-    scalar("gain wobble std", sim["gain_wobble"]["std_rel_per_recording"]["median"], "wobble_rel", k)
-    scalar("wobble correlation", sim["gain_wobble"]["corr_between_antennas"], "wobble_corr", 1.0)
+    scalar("gain shared by both antennas, std in dB", extra["windows"][condition]["shared_gain_std_db"].get("median"),
+           "shared_gain_std_db", k)
     scalar("phase slope std", sim["per_packet_offsets"]["slope_std_rad_per_subcarrier"].get("median"), "slope_std_rx1", k)
     scalar("per-antenna phase", sim["per_packet_offsets"]["independent_rad"].get("median"), "independent_rad", k)
     cr = [x["common_R_rx1"] for x in X]
@@ -188,9 +179,10 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
         off = (abs(n_events - expect) > 3 * np.sqrt(max(expect, 1)) + 1 and
                not (1 / RATE_FACTOR <= (e["rate"] / r_rate if r_rate else np.inf) <= RATE_FACTOR))
         row("events", f"{kind} per minute", r_rate, e["rate"],
-            "OK" if not off else ("too many" if e["rate"] > r_rate else "too few"), f"{e['n']} seen on single antennas")
-        if e["shared"] is not None and real["shared_by_both_antennas"] is not None:
-            okp = abs(e["shared"] - real["shared_by_both_antennas"]) <= SHARE_TOL
+            "OK" if not off else ("too many" if e["rate"] > r_rate else "too few"), f"{e['n']} found")
+        if key == "gain_jumps" and e["shared"] is not None and real["shared_by_both_antennas"] is not None:
+            q = real["shared_by_both_antennas"]                # few events: allow for chance as well
+            okp = abs(e["shared"] - q) <= max(SHARE_TOL, 3 * np.sqrt(q * (1 - q) / e["n"]))
             row("events", f"{kind} on both antennas", real["shared_by_both_antennas"], e["shared"], "OK" if okp else "differs")
         icdf = real.get("abs_size_db_icdf") if key == "gain_jumps" else real.get("abs_size_rel_icdf")
         if icdf and e["abs_size"] is not None:
@@ -203,8 +195,8 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
             sugg.append(f"{kind}: {e['rate']:.1f} per minute in simulation, {r_rate:.1f} in real data")
     if not jumps and sim["gain_jumps"]["rate_per_min_per_recording"]["median"] > 0:
         sugg.append("no gain jumps in the simulated still windows; add them (docs/noise_profile.md, gain_jumps)")
-    if sim["bursts"].get("moves_conj_phase") is False:
-        out["note_bursts"] = "real bursts are amplitude only (they do not move the two-antenna phase)"
+    if sim["gain_flicker"].get("moves_conj_phase") is False:
+        out["note_flicker"] = "the real gain flicker is amplitude only (it does not move the two-antenna phase)"
 
     # moving/static ratio
     real_ratio = profile.get("moving_static_ratio")
@@ -245,8 +237,8 @@ def markdown(res, src):
         lines.append(f"| {r['group']} | {r['name']} | {f(r['real'])} | {f(r['sim'])} | {r['verdict']} | {r['note']} |")
     lines += ["", "## Suggested corrections", ""]
     lines += [f"- {s}" for s in res["suggestions"]] or ["- none"]
-    if res.get("note_bursts"):
-        lines += ["", f"Note: {res['note_bursts']}."]
+    if res.get("note_flicker"):
+        lines += ["", f"Note: {res['note_flicker']}."]
     return "\n".join(lines) + "\n"
 
 
@@ -259,8 +251,8 @@ def main(argv=None):
     args = ap.parse_args(argv)
 
     profile = json.loads(Path(args.profile).read_text())
-    if profile.get("version") != 2 or "simulator" not in profile:
-        raise SystemExit(f"{args.profile} is not a version 2 noise profile; rerun experiments.noise_profile")
+    if profile.get("version") != 2 or "gain_flicker" not in profile.get("simulator", {}):
+        raise SystemExit(f"{args.profile} is not a version 2 noise profile with the gain flicker; rerun experiments.noise_profile")
     still, ratios = load_still(args.windows)
     if not still:
         raise SystemExit("no simulated still windows (still_flag true) in the set; the check needs them")
