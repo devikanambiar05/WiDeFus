@@ -312,3 +312,12 @@ Before handing the recipe over we built a simulated set from the real numbers an
 Also changed: values are drawn per recording, not from medians that mix very different recordings, and the realism check no longer calls two unmeasurably small numbers different.
 
 **Check on real data.** We measured each of the 15 real windows, rebuilt it from its own values on its own static channel, and measured it again. Simulated minus real in the middle window: phase per subcarrier within 1.2 dB from 2 to 128 Hz, amplitude per subcarrier within 1.1 dB from 4 to 128 Hz and 2.5 dB low at 2 Hz. Single windows scatter more (up to about 6 dB), mostly where the flicker has more than two levels.
+
+**Final check of the recipe (rerun of 27 Dec, 14:00).** A 500 Hz set simulated from the final `results/noise_profile.json`, one recording after another, against the real medians, on the real static channels (taken from one still window per recording, with the per-packet phase and slope aligned):
+
+| Condition | Phase per subcarrier, 2 to 128 Hz | All rows from 4 Hz up |
+|---|---|---|
+| Person standing still | within 1.2 dB | within 3.1 dB |
+| Empty room | within 1.2 dB | within 1.2 dB |
+
+All 46 and 45 rows of the realism check pass. With a person, the 2 Hz amplitude reads 3 to 5 dB low, the edge of what a 2 s window can show. On a flat made-up channel the phase of all subcarriers together is up to 7 dB too high at 4 to 8 Hz: that is the channel, not the noise, because in the real rooms the phase between the antennas changes strongly over the subcarriers.

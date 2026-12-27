@@ -47,6 +47,16 @@ Take jumps and bursts from the `simulator` section, not from the version 1 keys 
 `bursts` at the top of the JSON. Those are kept unchanged for reference, but most of what they
 count is the gain flicker (FINDINGS.md section 16).
 
+## The static channel matters too
+
+The recipe adds noise to a clean channel, and a part of what the realism check sees comes from that
+channel. In the real recordings the weakest subcarrier has 0.06 to 0.46 of the median amplitude, the
+mean power is 1.0 to 2.2 times the squared median amplitude, and the phase between the two antennas
+changes over the 30 subcarriers by 0.3 to 8 rad (std, unwrapped; one still window per recording). A
+channel with a strong direct path and a few weak echoes is much flatter, and then `phase_common`
+comes out too high at 4 to 8 Hz although the noise is right. Eight echoes about as strong as the
+direct path, 4 to 25 m long, came close.
+
 ## A simulator at 500 Hz
 
 Every number here is per packet, at the real rate of about 1550 packets/s. What the methods see
@@ -160,8 +170,8 @@ How it is measured: the slow change of the two-antenna product with the gain of 
 out, on one scale for all subcarriers, minus the noise floor (median of the bands from 128 Hz up).
 Bands below 1.5 times the floor are 0, meaning "nothing measurable".
 
-Limits: below 2 Hz nothing is measured. At 2 Hz simulated amplitude wander comes out 2 to 3 dB low
-in the middle window. `block_std` has the spread of 0.25 s block means (version 1).
+Limits: below 2 Hz nothing is measured. At 2 Hz simulated amplitude wander comes out 3 to 5 dB low.
+The path lengths are an assumption: 4 to 20, 4 to 30 and 8 to 30 m gave nearly the same result. `block_std` has the spread of 0.25 s block means (version 1).
 
 ### per_packet_offsets
 

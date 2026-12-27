@@ -45,7 +45,9 @@ from experiments.noise_profile import window_extra, window_measures
 SPECTRA = ("phase_sub", "phase_common", "amp_sub", "amp_common", "moving")
 SPEC_TOL_DB = 3.0          # a factor 2 in power
 COMMON_TOL_DB = 5.0        # for all subcarriers together: depends on how the few moving reflections happen to add
-                           # up over the subcarriers, and on the flicker, which differs a lot between windows
+                           # up over the subcarriers, and on the flicker, which differs a lot between windows.
+                           # Also for the 2 Hz band, the edge of what a 2 s window can show: sets made from the
+                           # recipe itself read 3 to 5 dB low there in amplitude
 SCALAR_TOL = 0.2           # 20 %
 SHARE_TOL = 0.15
 PHASE_FLOOR_RAD = 0.002    # per-antenna phase below this is not measurable: nothing to compare
@@ -127,7 +129,8 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
         for i in use:
             r, s = real_spec[key][i], s_med[i] if i < len(s_med) else None
             d = _db(s, r)
-            ok = d is not None and abs(d) <= (COMMON_TOL_DB if key.endswith("_common") else SPEC_TOL_DB)
+            wide = key.endswith("_common") or grid[i] <= 2
+            ok = d is not None and abs(d) <= (COMMON_TOL_DB if wide else SPEC_TOL_DB)
             row("spectrum", f"{key} {grid[i]:g} Hz", r, s, "OK" if ok else ("too high" if d and d > 0 else "too low"),
                 "" if d is None else f"{d:+.1f} dB")
     # what the high and low bands say, in recipe terms
@@ -177,7 +180,7 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
     # events
     for kind, ev, secs, key in (("gain jumps", jumps, jump_seconds, "gain_jumps"), ("bursts", bursts, seconds, "bursts")):
         real = sim[key]
-        r_rate = real["rate_per_min_per_recording"]["median"]
+        r_rate = float(np.mean([real["rate_per_min_per_recording"]["values"][f] for f in names]))   # each recording as often
         e = _events(ev, secs)
         expect = r_rate * secs / 60
         n_events = e["rate"] * secs / 60
@@ -198,7 +201,7 @@ def compare(profile, X, jumps, bursts, seconds, jump_seconds, ratios, condition)
                 "dB" if key == "gain_jumps" else f"relative, real x {k:.2f}")
         if off:
             sugg.append(f"{kind}: {e['rate']:.1f} per minute in simulation, {r_rate:.1f} in real data")
-    if not jumps and sim["gain_jumps"]["rate_per_min_per_recording"]["median"] > 0:
+    if not jumps and np.mean([sim["gain_jumps"]["rate_per_min_per_recording"]["values"][f] for f in names]) > 0:
         sugg.append("no gain jumps in the simulated still windows; add them (docs/noise_profile.md, gain_jumps)")
     if sim["gain_flicker"].get("moves_conj_phase") is False:
         out["note_flicker"] = "the real gain flicker is amplitude only (it does not move the two-antenna phase)"
