@@ -185,4 +185,29 @@ still time: 62.7 min, windows: 1684
   gain jumps: 10.19 per min, size {'n': 639, 'median': 1.1947402954101562, 'p10': 1.0333229064941407, 'p90': 1.3681808471679688}
   bursts: 13.54 per min, length ms {'n': 849, 'median': 0.6470323516173335, 'p10': 0.6451322566129238, 'p90': 0.6552327616380499}
   moving/static ratio: median 0.158 (p10 0.000, p90 0.456), n=6943, max 1.610, windows >= 1: 12
-written: results/noise_profile.json, results/noise_profile_windows.csv, results/noise_profile_ratio_windows.csv
+
+==== simulator recipe (version 2) ====
+  receiver noise_rel: {'values': {'wificsi1_exp001.mat': 0.02461686127640948, 'wificsi1_exp019.mat': 0.03465311829501308, 'wificsi1_exp055.mat': 0.021322357639047024, 'wificsi1_exp018.mat': 0.03314051446093706, 'wificsi1_exp029.mat': 0.03462175588153872, 'wificsi1_exp030.mat': 0.0335236571166104, 'wificsi1_exp031.mat': 0.0328950405581698, 'wificsi1_exp032.mat': 0.03815025286330684, 'wificsi1_exp056.mat': 0.021644981259427033, 'wificsi1_exp058.mat': 0.023418561745158654, 'wificsi1_exp059.mat': 0.02402788297971071, 'wificsi1_exp060.mat': 0.02468934796736858}, 'n': 12, 'p10': 0.021822339308000194, 'p25': 0.023875552671072695, 'median': 0.028792194262769192, 'p75': 0.033798181807842484, 'p90': 0.034649982053665644}
+  gain flicker [empty_room]: share of packets on the other level median 0.005 (p10 0.001, p90 0.198), gap 1.00 dB
+  gain flicker [person_still]: share of packets on the other level median 0.089 (p10 0.002, p90 0.303), gap 1.18 dB
+  gain flicker, phase effect False (phase step ratio 1.0003885626792908)
+  gain wobble left: {'values': {'wificsi1_exp001.mat': 0.003833612072662086, 'wificsi1_exp019.mat': 0.004688639413373968, 'wificsi1_exp055.mat': 0.005856262018586803, 'wificsi1_exp018.mat': 0.0053643736071768726, 'wificsi1_exp029.mat': 0.004015092324689733, 'wificsi1_exp030.mat': 0.005060242237165093, 'wificsi1_exp031.mat': 0.0028292282810325796, 'wificsi1_exp032.mat': 0.005421431536401596, 'wificsi1_exp056.mat': 0.007085910393644861, 'wificsi1_exp058.mat': 0.002652338705047803, 'wificsi1_exp059.mat': 0.002869713023512751, 'wificsi1_exp060.mat': 0.0031133923646570255}, 'n': 12, 'p10': 0.0028332767552805968, 'p25': 0.003052472529370957, 'median': 0.004351865869031851, 'p75': 0.005378638089483054, 'p90': 0.0058127789703682825}, shared corr 0.9599290263858811
+  gain jumps: rate/min {'values': {'wificsi1_exp001.mat': 0.0, 'wificsi1_exp019.mat': 0.18452988900574735, 'wificsi1_exp055.mat': 2.1988399168787773, 'wificsi1_exp018.mat': 0.0, 'wificsi1_exp029.mat': 4.108805233235359, 'wificsi1_exp030.mat': 2.431317431594304, 'wificsi1_exp031.mat': 8.82292518346732, 'wificsi1_exp032.mat': 5.677920868538584, 'wificsi1_exp056.mat': 1.6383339693959706, 'wificsi1_exp058.mat': 1.3093830174593677, 'wificsi1_exp059.mat': 1.1618092436412462, 'wificsi1_exp060.mat': 0.511087430905727}, 'n': 12, 'p10': 0.01845298890057475, 'p25': 0.42944804543073206, 'median': 1.4738584934276693, 'p75': 2.8506893820045676, 'p90': 5.521009305008262}, shared 0.36585365853658536
+  single-antenna bursts: rate/min {'values': {'wificsi1_exp001.mat': 0.0, 'wificsi1_exp019.mat': 0.0, 'wificsi1_exp055.mat': 0.0, 'wificsi1_exp018.mat': 0.0, 'wificsi1_exp029.mat': 0.0, 'wificsi1_exp030.mat': 0.0, 'wificsi1_exp031.mat': 0.0, 'wificsi1_exp032.mat': 0.5407543684322461, 'wificsi1_exp056.mat': 2.1298341602147617, 'wificsi1_exp058.mat': 1.4964377342392774, 'wificsi1_exp059.mat': 1.7427138654618692, 'wificsi1_exp060.mat': 0.3407249539371513}, 'n': 12, 'p10': 0.0, 'p25': 0.0, 'median': 0.0, 'p75': 0.779675209884004, 'p90': 1.71808625233961}
+  repeated packets: {'wificsi1_exp001.mat': 0.0, 'wificsi1_exp019.mat': 0.0, 'wificsi1_exp055.mat': 0.0, 'wificsi1_exp018.mat': 0.0, 'wificsi1_exp029.mat': 0.3804034582132565, 'wificsi1_exp030.mat': 0.0, 'wificsi1_exp031.mat': 0.0, 'wificsi1_exp032.mat': 0.0, 'wificsi1_exp056.mat': 0.0, 'wificsi1_exp058.mat': 0.0, 'wificsi1_exp059.mat': 0.0, 'wificsi1_exp060.mat': 0.0}
+  offset spread per packet, rad (None = uniform): {'wificsi1_exp001.mat': 1.3725403085477996, 'wificsi1_exp019.mat': None, 'wificsi1_exp055.mat': None, 'wificsi1_exp018.mat': 1.0078670144901212, 'wificsi1_exp029.mat': 0.9563100555441897, 'wificsi1_exp030.mat': 1.118983330201117, 'wificsi1_exp031.mat': 1.0811252421333868, 'wificsi1_exp032.mat': 1.0385101786898985, 'wificsi1_exp056.mat': None, 'wificsi1_exp058.mat': None, 'wificsi1_exp059.mat': None, 'wificsi1_exp060.mat': None}
+  slow wander, patterns: [0.650684267282486, 0.1842867061495781, 0.06659092381596565]
+    wificsi1_exp001.mat: 0.0e+00 0.0e+00 0.0e+00 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp019.mat: 0.0e+00 0.0e+00 0.0e+00 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp055.mat: 1.8e-06 0.0e+00 0.0e+00 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp018.mat: 1.2e-04 1.3e-05 3.3e-06 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp029.mat: 1.5e-04 1.3e-05 2.8e-06 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp030.mat: 1.0e-04 1.2e-05 1.1e-06 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp031.mat: 1.7e-04 2.0e-05 2.2e-06 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp032.mat: 9.1e-05 1.0e-05 0.0e+00 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp056.mat: 3.9e-05 3.5e-06 0.0e+00 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp058.mat: 3.2e-04 3.9e-05 3.5e-06 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp059.mat: 1.3e-04 1.3e-05 0.0e+00 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+    wificsi1_exp060.mat: 9.9e-05 5.3e-06 0.0e+00 0.0e+00 0.0e+00 0.0e+00  (2 to 64 Hz)
+written to results/: noise_profile.json, noise_profile_windows.csv, noise_profile_ratio_windows.csv,
+         noise_profile_extra.csv, noise_profile_events.csv
