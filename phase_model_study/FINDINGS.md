@@ -93,11 +93,13 @@ The raw estimate is the main number. It reads slightly high, which is in the pap
 |---|---|---|
 | 1 | exp002 | walk 0.35 |
 | 1 | exp003 | sit 0.085, stand 0.11 |
-| 2 | exp056 | walk 0.148, others 0.09 to 0.12, bodyrotate about 0 |
+| 2 | exp056 | walk 0.148, others 0.09 to 0.12, bodyrotate about 0 (an artefact, see Section 18) |
 
 The overall median is 0.109, and **0 of 1140 windows reach 1**. The noise floor (still vs still) reaches at most 0.184. All 9 links agree. The assumption is violated in both rooms.
 
 Update (14 Dec 2026): repeated on 9 recordings of 4 persons; see Section 13.1. 12 of 6943 windows reach 1, all from one walking stretch on one antenna, and none once level changes are removed.
+
+Correction (27 Dec 2026): with a person in the room during the still periods, the count of windows that reach 1 is not evidence, because a true ratio above 1 can read below 1. The median rule above still holds. See Section 18.
 
 ## 8. Experiment 5 test A (real data): do phase offsets cancel?
 
@@ -124,6 +126,7 @@ Update (16 Dec 2026): repeated on all 9 development recordings, persons One, Two
 4. **Experiment 5 test B was wrong in principle.** After antenna-pair cleaning and static removal, the person shows up as two equal terms rotating in opposite directions (+f and -f). That is a standing wave, not a rotation, so counting turns does not measure speed. Noise-free, it gave 6 turns where the truth was 38. With realistic noise, a still period scored higher than walking. It was replaced by B' (Section 10).
 5. **Experiment 5 test C measured the wrong quantity and cannot discriminate.** It used the phase instead of the phase difference that the Hermite step receives. Even with that fixed, it reads 21.7 % in the paper's own idealised world, under its 30 % threshold, so it cannot separate the two models. It is retired as a test. C' is reported as description only.
 6. **Our early mock data were too clean.** They had 1 % noise, one pure tone, co-located antennas and no slow changes, so they could not expose errors 4 and 5. Mocks for real-data tests now use 4 % noise, antenna spacing and an angle of arrival.
+7. **Experiment 4 subtracted real motion and counted windows that could not be counted.** It subtracted the spread of the nearest still period, and a restless person there gave false zeros. It also used the number of windows at or above 1 as evidence, which only works against an empty room. Both are fixed in Section 18.
 
 `experiments/exp5_real_phase.py` still contains the code for B and C so the old numbers can be reproduced. They are not reported.
 
@@ -146,7 +149,7 @@ A window counts as clear motion if its excess power is at least 3 times the stil
 ## 11. What the evidence supports
 
 Main claims:
-* **Experiment 4:** real moving/static ratios are around 0.1 to 0.35 (median 0.16 over 4 persons, 2 rooms). Only 12 of 6943 windows (0.17%) reach 1, all from one 45 s walking stretch on one antenna; with level changes removed, none do (Section 13.1).
+* **Experiment 4:** real moving/static ratios are around 0.1 to 0.4 (median 0.19 over 4 persons, 2 rooms; walking 0.26). A second test, the phase between two antennas, agrees that the room is the stronger part in every recording (Section 18, which corrects Section 13.1).
 * **Experiment 5 test A:** offsets do not cancel. Over 4 persons and 585 still periods, the raw spread is 1.53 rad (room 1) and 2.49 rad (room 2), against 0.068 and 0.043 rad after cleaning.
 
 Supporting results:
@@ -322,19 +325,64 @@ Also changed: values are drawn per recording, not from medians that mix very dif
 
 All 46 and 45 rows of the realism check pass. With a person, the 2 Hz amplitude reads 3 to 5 dB low, the edge of what a 2 s window can show. On a flat made-up channel the phase of all subcarriers together is up to 7 dB too high at 4 to 8 Hz: that is the channel, not the noise, because in the real rooms the phase between the antennas changes strongly over the subcarriers.
 
-## 18. Experiment 4 without the gain flicker (27 Dec 2026)
+## 18. Experiment 4 corrected: gain flicker, false zeros, ratios above 1 (27 Dec 2026)
 
-The overall level of all channels is split at 40 Hz and only its fast part is divided out (`remove_fast_gain` in `core/dynamic_ratio.py`). On a half-second piece of two recordings, all 9 links make the flicker steps together to within 0.07 dB, so this one level is right for every link.
+**Gain flicker was not the problem.** The overall level of all channels is split at 40 Hz and only its fast part is divided out (`remove_fast_gain` in `core/dynamic_ratio.py`). On the 9 development recordings (6943 windows) the median went from 0.158 to 0.157, and windows that read exactly 0 went from 21.2% to 20.0%. We had expected the flicker to explain the zeros. It does not.
 
-**Check with known truth.** Simulated walking, falling and arm swings with a random room and the measured flicker, noise, wobble and jumps, 45 runs per row. Estimate over true ratio, median [10th, 90th percentile]:
+**The zeros come from restless still periods.** Noise widens the amplitude swing, so a noise level is subtracted, and it was taken from the nearest still period. If the person moved a little there, real motion is subtracted too. The zeros come in whole stretches that share one still period, which fits. Now the noise level is the 25th percentile over all still periods of the recording. We also report an upper bound with nothing subtracted.
 
-| True ratio | No impairments at all | As recorded | Flicker taken out | Divided by the whole level |
+**A ratio above 1 can read below 1.** To tell r from 1/r the estimator compares with the still amplitude. In OPERAnet the person is in the room then too, so that amplitude already contains the person. Counting windows that reach 1 is therefore not evidence. A second, independent test was added: the phase between two receive antennas, averaged over each window. It stays fixed while the room is the stronger part and moves around with the person's position when the person is.
+
+**Check with known truth** (`python -m experiments.check_ratio_estimator`, table in `results/check_ratio_estimator.txt`). Person in the room all the time, swaying by 1 mm to 6 cm in the still periods, measured noise, flicker and offsets, 360 windows per row:
+
+| True ratio | Main / true, median [p10, p90] | Zeros, main | Zeros, old correction | Main reads | Reads >= 1 | Phase stability, median [min, max] | More than 90 deg off |
+|---|---|---|---|---|---|---|---|
+| 0.05 | 1.29 [1.06, 1.58] | 1% | 20% | 0.07 | 0% | 1.000 [1.000, 1.000] | 0% |
+| 0.16 | 1.23 [1.09, 1.33] | 0% | 18% | 0.20 | 0% | 0.999 [0.995, 0.999] | 0% |
+| 0.3 | 1.20 [1.05, 1.28] | 0% | 18% | 0.36 | 0% | 0.995 [0.973, 0.997] | 0% |
+| 0.6 | 1.11 [0.95, 1.34] | 0% | 15% | 0.68 | 7% | 0.956 [0.728, 0.967] | 0.3% |
+| 1 | 0.79 [0.66, 1.15] | 0% | 11% | 0.80 | 17% | 0.652 [0.420, 0.761] | 4% |
+| 2 | 0.38 [0.30, 0.61] | 0% | 10% | 0.75 | 24% | 0.316 [0.133, 0.576] | 31% |
+| 8 | 0.06 [0.05, 0.22] | 0% | 8% | 0.48 | 19% | 0.287 [0.038, 0.570] | 32% |
+
+The main estimate reads 10 to 30% high for ratios up to 0.6, which is in the paper's favour. How low a ratio above 1 can read depends on how many reflections the simulated person has, so the case against large ratios rests on the antenna phase, not on the low reading alone.
+
+**What would change our conclusion, fixed before the run on real data:** a phase stability below 0.95 in a recording, or more than 1% of its windows over 90 degrees off, means the person may be the stronger part there, and that recording cannot be counted as a violation of the paper's assumption. A new main median above 0.5 would do the same for all of them.
+
+**Results on the 9 development recordings** (6943 windows, `results/exp4_real_ratio_summary.txt`):
+
+| Estimate | p10 | Median | p90 | Windows at 0 |
 |---|---|---|---|---|
-| 0.05 | 1.23 | 1.44 [0.00, 2.68] | 1.31 [0.88, 1.74] | 1.14 [0.68, 1.38] |
-| 0.16 | 1.23 | 1.30 [1.05, 1.54] | 1.24 [1.12, 1.40] | 1.10 [0.80, 1.33] |
-| 0.3 | 1.21 | 1.24 [1.10, 1.36] | 1.22 [1.09, 1.34] | 1.10 [0.81, 1.26] |
-| 1.0 | 1.18 | 1.19 [1.14, 1.32] | 1.19 [1.14, 1.32] | 0.79 [0.72, 0.85] |
+| Main | 0.054 | 0.193 | 0.476 | 3.9% |
+| Upper (nothing subtracted) | 0.098 | 0.216 | 0.489 | 0% |
+| Normalised (lower bound) | 0.043 | 0.167 | 0.440 | 3.6% |
+| Old correction | 0.000 | 0.157 | 0.451 | 20.0% |
 
-So the estimator reads about 20% high with or without flicker (in the paper's favour), and the flicker mostly added scatter at small ratios, including false zeros. Splits from 20 to 100 Hz give nearly the same medians (1.25 to 1.32 at a ratio of 0.05, within 0.03 above that).
+* **Walking** has the highest typical ratio: median 0.264 overall, 0.15 to 0.40 per recording. The other activities are at 0.12 to 0.21.
+* **The explanation of the zeros holds.** Where the old correction read 0, the nearest still period spread 2.2 times as much as a calm one, against 1.3 times elsewhere. With the new correction 16.6% of those windows still read 0.
+* **Body rotation in room 2 was an artefact.** It read about 0 in three of the four recordings and now reads 0.10 to 0.24. Section 7's "bodyrotate about 0" is wrong.
+* **Weak activities are close to a still person.** Two halves of a still period give a median of 0.058 and a 90th percentile of 0.147. Lying down, standing up and standing (0.115 to 0.146) sit inside that range, so use walking when one number is needed.
 
-Results on the 9 development recordings: run `bash run_real.sh ratio`, then see `results/exp4_real_ratio_summary.txt`.
+**The rule above, applied as written:**
+
+| Check | Limit | Result |
+|---|---|---|
+| Main median | at most 0.5 | 0.193, passed |
+| Windows more than 90 degrees off | at most 1% per recording | 0 in all 9, passed |
+| Phase stability | at least 0.95 | 0.954 to 0.995 in 8 recordings, passed. **exp031 (person Six, room 1): 0.947, not passed** |
+
+So exp031 is not counted as a violation of the paper's assumption. The other 8 are. They cover both rooms and all four persons, since person Six is also in exp059. All 4 windows where the main estimate reaches 1 are in exp031.
+
+**What 0.947 means, looked at after seeing the result** (part 3 of `results/check_ratio_estimator.txt`). The limit came from simulated windows with full motion only. Real sit, stand and lie windows often hold a short move, and then the person's part does not average out within the window, which moves the phase more. Simulated with the measured spread of ratios:
+
+| Person strength | Motion | Phase stability, median [min, max] | Off by, 99th percentile | More than 90 deg off |
+|---|---|---|---|---|
+| as measured | full | 0.995 [0.989, 0.997] | 20 deg | 0% |
+| as measured | short | 0.987 [0.954, 0.992] | 30 deg | 0% |
+| 2 times as measured | short | 0.928 [0.799, 0.957] | 76 deg | 0.3% |
+| ratio 1 in every window | short | 0.629 [0.462, 0.723] | 107 deg | 3.9% |
+| **real recordings** | | **0.967 [0.947, 0.995]** | **31 deg** | **0%** |
+
+A ratio of 1 gives at most 0.78 with either kind of motion, far below every real recording, exp031 included. The largest real deviations look like the measured ratios and not like twice those. The typical real deviation (7.5 degrees) is larger than simulated (1.8 to 4.0), so the ratios may be somewhat higher than the amplitude says, but not near 1. This part was done after seeing the data, so it explains the number and does not overrule the rule.
+
+With short moves the main estimate still reads about 14% high in the middle, with a wider spread (0.90 to 1.44 times the true ratio at 0.3).

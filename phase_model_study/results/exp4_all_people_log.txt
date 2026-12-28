@@ -1,0 +1,237 @@
+
+=== data/wificsi1_exp018.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1424852, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 169357, 'walk': 384823, 'sit': 177176, 'stand': 175624, 'liedown': 165609, 'standfromlie': 171676, 'bodyrotate': 180587}
+  exp_no: first='exp_018' last='exp_018' unique=1
+  person_id: first='Three' last='Three' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='18:02:21.553' last='18:17:26.299' unique=30474
+  sampling rate: 1575.5 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 139 total, 30 usable still periods, 81 usable activity periods
+  amplitude spread of still periods: calm 0.081, typical 0.101, restless (p90) 0.152
+  antenna phase over the activity windows: stability 0.969
+  analysed windows: 676; still-person checks: 18
+
+=== data/wificsi1_exp029.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1846922, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 274030, 'walk': 412911, 'liedown': 229702, 'standfromlie': 208102, 'sit': 252083, 'stand': 220148, 'bodyrotate': 249946}
+  exp_no: first='exp_029' last='exp_029' unique=1
+  person_id: first='Three' last='Three' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='12:46:20.206' last='13:06:28.179' unique=31321
+  sampling rate: 1388.4 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 174 total, 48 usable still periods, 105 usable activity periods
+  amplitude spread of still periods: calm 0.093, typical 0.130, restless (p90) 0.233
+  antenna phase over the activity windows: stability 0.954
+  analysed windows: 976; still-person checks: 29
+
+=== data/wificsi1_exp030.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1826906, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 561098, 'walk': 222817, 'bodyrotate': 393041, 'sit': 170157, 'stand': 158189, 'liedown': 158517, 'standfromlie': 163087}
+  exp_no: first='exp_030' last='exp_030' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='13:22:17.907' last='13:41:47.343' unique=30050
+  sampling rate: 1542.8 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 130 total, 54 usable still periods, 74 usable activity periods
+  amplitude spread of still periods: calm 0.081, typical 0.121, restless (p90) 0.196
+  antenna phase over the activity windows: stability 0.961
+  analysed windows: 710; still-person checks: 51
+
+=== data/wificsi1_exp031.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1771298, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 727440, 'bodyrotate': 171960, 'sit': 172101, 'stand': 172508, 'liedown': 119359, 'standfromlie': 120057, 'walk': 287873}
+  exp_no: first='exp_031' last='exp_031' unique=1
+  person_id: first='Six' last='Six' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='13:52:27.308' last='14:12:37.501' unique=30171
+  sampling rate: 1507.0 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 136 total, 60 usable still periods, 75 usable activity periods
+  amplitude spread of still periods: calm 0.092, typical 0.150, restless (p90) 0.225
+  antenna phase over the activity windows: stability 0.947
+  analysed windows: 580; still-person checks: 59
+
+=== data/wificsi1_exp032.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 1600615, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 582666, 'walk': 250896, 'liedown': 124765, 'standfromlie': 124529, 'bodyrotate': 297049, 'sit': 109963, 'stand': 110747}
+  exp_no: first='exp_032' last='exp_032' unique=1
+  person_id: first='Two' last='Two' unique=1
+  room_no: first='1' last='1' unique=1
+  timestamp: first='15:32:35.586' last='15:52:33.110' unique=29906
+  sampling rate: 1157.3 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 132 total, 55 usable still periods, 77 usable activity periods
+  amplitude spread of still periods: calm 0.093, typical 0.131, restless (p90) 0.212
+  antenna phase over the activity windows: stability 0.956
+  analysed windows: 764; still-person checks: 54
+
+=== data/wificsi1_exp056.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2183188, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 729727, 'walk': 435366, 'sit': 175158, 'stand': 171268, 'liedown': 128099, 'standfromlie': 127759, 'bodyrotate': 415811}
+  exp_no: first='exp_056' last='exp_056' unique=1
+  person_id: first='One' last='One' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='10:46:25.460' last='11:10:00.643' unique=30704
+  sampling rate: 1544.8 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 205 total, 86 usable still periods, 102 usable activity periods
+  amplitude spread of still periods: calm 0.052, typical 0.075, restless (p90) 0.127
+  antenna phase over the activity windows: stability 0.995
+  analysed windows: 792; still-person checks: 61
+
+=== data/wificsi1_exp058.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2184323, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 681771, 'walk': 444016, 'sit': 209128, 'stand': 202634, 'liedown': 116628, 'standfromlie': 118979, 'bodyrotate': 411167}
+  exp_no: first='exp_058' last='exp_058' unique=1
+  person_id: first='Two' last='Two' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='11:49:13.622' last='12:12:49.181' unique=30460
+  sampling rate: 1545.5 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 209 total, 83 usable still periods, 104 usable activity periods
+  amplitude spread of still periods: calm 0.074, typical 0.113, restless (p90) 0.291
+  antenna phase over the activity windows: stability 0.980
+  analysed windows: 813; still-person checks: 60
+
+=== data/wificsi1_exp059.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2182301, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 658728, 'walk': 436477, 'sit': 203898, 'stand': 196985, 'liedown': 137042, 'standfromlie': 133580, 'bodyrotate': 415591}
+  exp_no: first='exp_059' last='exp_059' unique=1
+  person_id: first='Six' last='Six' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='12:20:04.729' last='12:43:39.646' unique=30434
+  sampling rate: 1550.1 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 211 total, 85 usable still periods, 105 usable activity periods
+  amplitude spread of still periods: calm 0.068, typical 0.099, restless (p90) 0.199
+  antenna phase over the activity windows: stability 0.977
+  analysed windows: 819; still-person checks: 66
+
+=== data/wificsi1_exp060.mat
+  loaded tx1rx1 (1/2)
+  loaded tx1rx2 (2/2)
+  rows: 2173974, links: ['tx1rx1', 'tx1rx2'], subcarriers: 30
+  activity labels: {'noactivity': 705066, 'walk': 433526, 'sit': 178720, 'stand': 182901, 'liedown': 124724, 'standfromlie': 132567, 'bodyrotate': 416470}
+  exp_no: first='exp_060' last='exp_060' unique=1
+  person_id: first='Three' last='Three' unique=1
+  room_no: first='2' last='2' unique=1
+  timestamp: first='12:49:40.606' last='13:13:15.444' unique=30408
+  sampling rate: 1526.2 packets/s (from clock-time timestamps)
+  invalid/empty packets dropped from windows: 0
+  runs: 211 total, 84 usable still periods, 105 usable activity periods
+  amplitude spread of still periods: calm 0.064, typical 0.102, restless (p90) 0.291
+  antenna phase over the activity windows: stability 0.967
+  analysed windows: 813; still-person checks: 64
+
+=== moving/static ratio on REAL data (median [IQR]); fraction of windows >= 1 ===
+    (WiDeFus' assumption needs ~1 or more; our simulation fails it below ~0.5)
+    a true ratio above 1 can read 0.4 to 0.9 here, so see the antenna phase check below too
+    main = gain flicker taken out, noise level of the calm still periods subtracted;
+           reads about 10 to 30% HIGH = in the paper's favour
+    upper = as main, nothing subtracted: reads high, no false zeros
+    normalised = lower bound (no gain effect of any kind, but also takes out a part of the person)
+file / activity                          n                    main    >=1                   upper    >=1              normalised    >=1
+wificsi1_exp018.mat / bodyrotate       109     0.206 [0.171,0.258] 0.0000     0.220 [0.187,0.271] 0.0000     0.178 [0.151,0.221] 0.0000
+wificsi1_exp018.mat / liedown           85     0.145 [0.084,0.252] 0.0000     0.171 [0.127,0.297] 0.0000     0.119 [0.072,0.221] 0.0000
+wificsi1_exp018.mat / sit               84     0.137 [0.078,0.172] 0.0000     0.160 [0.116,0.198] 0.0000     0.122 [0.073,0.148] 0.0000
+wificsi1_exp018.mat / stand             83     0.119 [0.059,0.151] 0.0000     0.155 [0.099,0.180] 0.0000     0.105 [0.040,0.140] 0.0000
+wificsi1_exp018.mat / standfromlie      90     0.114 [0.060,0.249] 0.0000     0.158 [0.103,0.275] 0.0000     0.091 [0.040,0.198] 0.0000
+wificsi1_exp018.mat / walk             225     0.395 [0.190,0.534] 0.0000     0.412 [0.210,0.544] 0.0000     0.344 [0.164,0.480] 0.0000
+wificsi1_exp029.mat / bodyrotate       170     0.248 [0.170,0.357] 0.0000     0.264 [0.202,0.373] 0.0000     0.218 [0.144,0.333] 0.0000
+wificsi1_exp029.mat / liedown          137     0.112 [0.059,0.174] 0.0000     0.152 [0.117,0.199] 0.0000     0.096 [0.055,0.139] 0.0000
+wificsi1_exp029.mat / sit              146     0.179 [0.100,0.448] 0.0000     0.209 [0.148,0.465] 0.0000     0.140 [0.077,0.337] 0.0000
+wificsi1_exp029.mat / stand            123     0.154 [0.061,0.403] 0.0000     0.195 [0.125,0.428] 0.0000     0.129 [0.049,0.384] 0.0000
+wificsi1_exp029.mat / standfromlie     122     0.098 [0.038,0.153] 0.0000     0.140 [0.101,0.181] 0.0000     0.074 [0.028,0.122] 0.0000
+wificsi1_exp029.mat / walk             278     0.255 [0.182,0.416] 0.0000     0.290 [0.219,0.435] 0.0000     0.223 [0.161,0.390] 0.0000
+wificsi1_exp030.mat / bodyrotate       240     0.268 [0.210,0.504] 0.0000     0.291 [0.231,0.518] 0.0000     0.237 [0.182,0.453] 0.0000
+wificsi1_exp030.mat / liedown           83     0.141 [0.111,0.247] 0.0000     0.174 [0.139,0.270] 0.0000     0.103 [0.078,0.208] 0.0000
+wificsi1_exp030.mat / sit               90     0.155 [0.084,0.301] 0.0000     0.187 [0.125,0.314] 0.0000     0.135 [0.073,0.274] 0.0000
+wificsi1_exp030.mat / stand             81     0.150 [0.081,0.223] 0.0000     0.179 [0.111,0.243] 0.0000     0.128 [0.051,0.181] 0.0000
+wificsi1_exp030.mat / standfromlie      87     0.129 [0.061,0.212] 0.0000     0.162 [0.108,0.234] 0.0000     0.102 [0.047,0.185] 0.0000
+wificsi1_exp030.mat / walk             129     0.369 [0.274,0.441] 0.0000     0.381 [0.298,0.453] 0.0000     0.339 [0.250,0.416] 0.0000
+wificsi1_exp031.mat / bodyrotate       106     0.193 [0.159,0.231] 0.0000     0.226 [0.189,0.266] 0.0000     0.148 [0.111,0.177] 0.0000
+wificsi1_exp031.mat / liedown           64     0.144 [0.092,0.208] 0.0000     0.184 [0.141,0.242] 0.0000     0.114 [0.073,0.154] 0.0000
+wificsi1_exp031.mat / sit               86     0.172 [0.087,0.206] 0.0000     0.208 [0.147,0.238] 0.0000     0.124 [0.070,0.171] 0.0000
+wificsi1_exp031.mat / stand             85     0.128 [0.075,0.168] 0.0000     0.172 [0.134,0.212] 0.0000     0.094 [0.033,0.137] 0.0000
+wificsi1_exp031.mat / standfromlie      63     0.137 [0.102,0.212] 0.0000     0.189 [0.148,0.241] 0.0000     0.114 [0.074,0.172] 0.0000
+wificsi1_exp031.mat / walk             176     0.370 [0.219,0.545] 0.0227     0.395 [0.251,0.573] 0.0455     0.316 [0.173,0.440] 0.0000
+wificsi1_exp032.mat / bodyrotate       240     0.197 [0.140,0.237] 0.0000     0.223 [0.178,0.271] 0.0000     0.164 [0.129,0.212] 0.0000
+wificsi1_exp032.mat / liedown           87     0.179 [0.127,0.321] 0.0000     0.215 [0.164,0.335] 0.0000     0.156 [0.105,0.286] 0.0000
+wificsi1_exp032.mat / sit               76     0.205 [0.151,0.327] 0.0000     0.231 [0.186,0.344] 0.0000     0.184 [0.129,0.268] 0.0000
+wificsi1_exp032.mat / stand             77     0.145 [0.050,0.234] 0.0000     0.183 [0.118,0.255] 0.0000     0.133 [0.045,0.207] 0.0000
+wificsi1_exp032.mat / standfromlie      85     0.129 [0.089,0.225] 0.0000     0.177 [0.139,0.257] 0.0000     0.112 [0.084,0.186] 0.0000
+wificsi1_exp032.mat / walk             199     0.252 [0.193,0.379] 0.0000     0.276 [0.223,0.395] 0.0000     0.221 [0.166,0.347] 0.0000
+wificsi1_exp056.mat / bodyrotate       228     0.100 [0.085,0.130] 0.0000     0.114 [0.101,0.141] 0.0000     0.080 [0.060,0.108] 0.0000
+wificsi1_exp056.mat / liedown           68     0.090 [0.066,0.124] 0.0000     0.104 [0.085,0.133] 0.0000     0.063 [0.042,0.108] 0.0000
+wificsi1_exp056.mat / sit               85     0.123 [0.065,0.155] 0.0000     0.135 [0.082,0.163] 0.0000     0.093 [0.035,0.121] 0.0000
+wificsi1_exp056.mat / stand             82     0.127 [0.064,0.160] 0.0000     0.138 [0.085,0.168] 0.0000     0.092 [0.042,0.121] 0.0000
+wificsi1_exp056.mat / standfromlie      69     0.087 [0.061,0.111] 0.0000     0.101 [0.081,0.124] 0.0000     0.061 [0.037,0.077] 0.0000
+wificsi1_exp056.mat / walk             260     0.148 [0.115,0.240] 0.0000     0.160 [0.129,0.246] 0.0000     0.126 [0.100,0.219] 0.0000
+wificsi1_exp058.mat / bodyrotate       218     0.240 [0.193,0.315] 0.0000     0.252 [0.207,0.326] 0.0000     0.221 [0.176,0.303] 0.0000
+wificsi1_exp058.mat / liedown           60     0.157 [0.097,0.216] 0.0000     0.179 [0.124,0.230] 0.0000     0.147 [0.082,0.195] 0.0000
+wificsi1_exp058.mat / sit              106     0.197 [0.098,0.283] 0.0000     0.216 [0.125,0.294] 0.0000     0.191 [0.087,0.270] 0.0000
+wificsi1_exp058.mat / stand             99     0.203 [0.071,0.260] 0.0000     0.220 [0.106,0.271] 0.0000     0.193 [0.063,0.245] 0.0000
+wificsi1_exp058.mat / standfromlie      63     0.153 [0.047,0.235] 0.0000     0.170 [0.093,0.255] 0.0000     0.125 [0.047,0.233] 0.0000
+wificsi1_exp058.mat / walk             267     0.241 [0.169,0.396] 0.0000     0.253 [0.185,0.402] 0.0000     0.220 [0.149,0.377] 0.0000
+wificsi1_exp059.mat / bodyrotate       219     0.236 [0.182,0.334] 0.0000     0.249 [0.196,0.340] 0.0000     0.228 [0.164,0.317] 0.0000
+wificsi1_exp059.mat / liedown           73     0.161 [0.085,0.220] 0.0000     0.172 [0.112,0.235] 0.0000     0.140 [0.063,0.203] 0.0000
+wificsi1_exp059.mat / sit              101     0.209 [0.083,0.326] 0.0000     0.223 [0.113,0.341] 0.0000     0.205 [0.066,0.335] 0.0000
+wificsi1_exp059.mat / stand             97     0.217 [0.036,0.297] 0.0000     0.227 [0.082,0.308] 0.0000     0.203 [0.034,0.283] 0.0000
+wificsi1_exp059.mat / standfromlie      71     0.124 [0.040,0.221] 0.0000     0.143 [0.081,0.232] 0.0000     0.103 [0.043,0.205] 0.0000
+wificsi1_exp059.mat / walk             258     0.316 [0.222,0.418] 0.0000     0.324 [0.233,0.426] 0.0000     0.305 [0.200,0.405] 0.0000
+wificsi1_exp060.mat / bodyrotate       234     0.194 [0.161,0.250] 0.0000     0.207 [0.173,0.261] 0.0000     0.164 [0.133,0.234] 0.0000
+wificsi1_exp060.mat / liedown           66     0.160 [0.094,0.275] 0.0000     0.175 [0.122,0.285] 0.0000     0.138 [0.086,0.266] 0.0000
+wificsi1_exp060.mat / sit               86     0.180 [0.051,0.443] 0.0000     0.203 [0.088,0.459] 0.0000     0.163 [0.049,0.430] 0.0000
+wificsi1_exp060.mat / stand             92     0.178 [0.022,0.495] 0.0000     0.190 [0.078,0.502] 0.0000     0.152 [0.017,0.477] 0.0000
+wificsi1_exp060.mat / standfromlie      72     0.126 [0.021,0.233] 0.0000     0.152 [0.072,0.243] 0.0000     0.110 [0.000,0.214] 0.0000
+wificsi1_exp060.mat / walk             263     0.264 [0.189,0.474] 0.0000     0.277 [0.206,0.483] 0.0000     0.242 [0.166,0.469] 0.0000
+ALL / bodyrotate                      1764     0.207 [0.155,0.283] 0.0000     0.227 [0.176,0.302] 0.0000     0.178 [0.132,0.261] 0.0000
+ALL / liedown                          723     0.138 [0.083,0.213] 0.0000     0.166 [0.119,0.236] 0.0000     0.112 [0.065,0.191] 0.0000
+ALL / sit                              860     0.160 [0.083,0.282] 0.0000     0.190 [0.124,0.303] 0.0000     0.134 [0.068,0.265] 0.0000
+ALL / stand                            819     0.146 [0.056,0.230] 0.0000     0.171 [0.105,0.247] 0.0000     0.120 [0.041,0.212] 0.0000
+ALL / standfromlie                     722     0.115 [0.059,0.197] 0.0000     0.152 [0.101,0.223] 0.0000     0.094 [0.046,0.174] 0.0000
+ALL / walk                            2055     0.264 [0.181,0.419] 0.0019     0.281 [0.204,0.435] 0.0039     0.241 [0.157,0.391] 0.0000
+ALL / all activities                  6943     0.193 [0.116,0.307] 0.0006     0.216 [0.147,0.324] 0.0012     0.167 [0.098,0.286] 0.0000
+
+all windows:
+  main        p10 0.054  median 0.193  p90 0.476  p99 0.688  max 1.285  windows >= 1: 4 of 6943  windows at 0: 3.9%
+  upper       p10 0.098  median 0.216  p90 0.489  p99 0.707  max 1.381  windows >= 1: 8 of 6943  windows at 0: 0.0%
+  normalised  p10 0.043  median 0.167  p90 0.440  p99 0.624  max 0.799  windows >= 1: 0 of 6943  windows at 0: 3.6%
+  nearest     p10 0.000  median 0.157  p90 0.451  p99 0.665  max 1.266  windows >= 1: 5 of 6943  windows at 0: 20.0%
+  raw         p10 0.000  median 0.158  p90 0.456  p99 0.683  max 1.610  windows >= 1: 12 of 6943  windows at 0: 21.2%
+  (nearest, raw = the spread of the nearest still period subtracted; raw also keeps the flicker)
+
+is the nearest still period restless? (its spread / the calm spread of the recording)
+  windows where nearest reads 0        n  1387  restless 2.20x  main median 0.083  main at 0: 16.6%
+  windows where nearest reads above 0  n  5556  restless 1.31x  main median 0.218  main at 0: 0.7%
+
+still person (two halves of a still period): main median 0.058, p90 0.147; nearest median 0.000, p90 0.063  (activity should sit clearly above)
+
+is the room or the person stronger? (phase between two antennas, independent of the ratio above)
+  stability per recording, 1 = fixed = room stronger:  exp018=0.970  exp029=0.954  exp030=0.961  exp031=0.947  exp032=0.956  exp056=0.995  exp058=0.980  exp059=0.977  exp060=0.967
+  distance of a window from the recording's usual phase: median 7.5 deg, p90 17.1, p99 31.1; more than 90 deg: 0 of 6943 windows
+  (what these numbers mean for known ratios: results/check_ratio_estimator.txt)
+
+per tx-rx link (median main ratio over all windows):
+  tx1rx1=0.184  tx1rx2=0.193
+wrote figures/exp4_real_ratio.png

@@ -197,6 +197,10 @@ Moving/static amplitude ratio of 2 s activity windows against the nearest still 
 estimator), overall and per activity. This is what the moving/static setting of the benchmark
 should cover; it is checked in K-D2.
 
+These are the first version of the estimate. The corrected one (FINDINGS.md section 18) has a 10th
+percentile of 0.054, a median of 0.193 and a 90th percentile of 0.476, and reads about 20% high. A
+range of 0.05 to 0.5 for the simulator covers both.
+
 ## How we know the measures are right
 
 `tests/test_noise_profile.py`:

@@ -21,6 +21,7 @@ phase_model_study/
   README.md              this file
   FINDINGS.md            full results log, corrections and limitations
   requirements.txt
+  pytest.ini             test settings: temporary files are deleted when a test passes
   run_sim.sh             simulation experiments (Exp 1-3 and the theory check)
   run_real.sh            every real-data step on the development recordings (ratio, offsets, noise, export, classifier)
   sync_and_push.sh       pull first, check nothing outside this folder changed, then push
@@ -29,12 +30,13 @@ phase_model_study/
     hermite_basis.py     copy of decomp/hermite_basis.py (unchanged)
     preprocessing.py     copy of preprocessing/preprocessing.py (unchanged)
     sparse_decomp.py     WiDeFus Eq. 11-16 (proximal gradient, mode selection, Wiener)
-    dynamic_ratio.py     amplitude-only moving/static ratio estimator, and the receiver gain flicker taken out for it
+    dynamic_ratio.py     moving/static ratio estimator, gain flicker removal, antenna phase check
     operanet_loader.py   reads OPERAnet MATLAB v7.3 files without MATLAB
     noise_measures.py    the still-period noise measures (noise profile and realism check)
     impairments.py       reference implementation of the noise recipe (docs/noise_profile.md)
   experiments/           one script per experiment, each writes to results/ and figures/
     noise_profile.py     real noise numbers and the recipe for Devika's simulator v2 (K3, K-D1)
+    check_ratio_estimator.py    does Experiment 4 read known ratios right, below and above 1?
     check_simulator_realism.py  do her simulated still windows look like real ones? (K-D2)
     method_testbed.py    two-antenna test windows for checking our methods' ranges (not the benchmark)
     check_our_methods.py tunes and checks every method on those windows (docs/our_methods.md)
@@ -139,6 +141,7 @@ Single experiments can be run on their own, for example `python -m experiments.e
 | `experiments/exp2_amplitude_ratio.py` | At what moving/static ratio does the pipeline start to work? | sim |
 | `experiments/exp3_penalty_split.py` | Is the human/interference split physical or set by the penalties? | sim |
 | `experiments/exp4_real_ratio.py` | What is the moving/static ratio in real rooms? | OPERAnet |
+| `experiments/check_ratio_estimator.py` | Does Experiment 4 read the ratio right, below and above 1? | simulation with known truth |
 | `experiments/exp5_real_phase.py` | Do per-packet phase offsets cancel over time? (test A only) | OPERAnet |
 | `experiments/exp5b_diagnostics.py` | Doppler speed check, Hermite-band share, slow-band rise | OPERAnet |
 

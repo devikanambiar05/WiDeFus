@@ -165,6 +165,8 @@ def _profile_of(folder, seconds, seed, params, n=1):
     for i, rec in enumerate(recs):
         make_mock_recording(rec, seconds, seed=seed + i, params=params)
     npf.main([*map(str, recs), "--no-ratio", "--out-dir", str(folder / "out")])
+    for rec in recs:                                    # about 100 MB per minute, not needed any more
+        rec.unlink()
     return json.loads((folder / "out" / "noise_profile.json").read_text())
 
 
