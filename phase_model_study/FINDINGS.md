@@ -176,7 +176,9 @@ The ratio (Exp 4 estimator, tx1rx1 and tx1rx2, 2 s windows, 1 s hop) over the 9 
 * only antenna tx1rx2 is above 1 (1.16 to 1.90); tx1rx1 stays at 0.54 to 0.81;
 * with per-packet level normalisation, all 12 fall to 0.33 to 0.59;
 * exp031 has by far the most gain jumps (229; next highest 73), and its reference still period is 56 s away.
-A level change between the reference and the walk is the likely cause. Claim for the paper: fewer than 0.2% of windows reach 1 on the raw estimate, on one antenna, and none once level changes are removed.
+A level change between the reference and the walk is the likely cause. 
+
+These are the first-version numbers. Section 18 corrects them and has the claim for the paper.
 
 ### 13.2 Noise profile (hand-off to Devika's simulator v2)
 
@@ -372,6 +374,19 @@ The main estimate reads 10 to 30% high for ratios up to 0.6, which is in the pap
 | Phase stability | at least 0.95 | 0.954 to 0.995 in 8 recordings, passed. **exp031 (person Six, room 1): 0.947, not passed** |
 
 So exp031 is not counted as a violation of the paper's assumption. The other 8 are. They cover both rooms and all four persons, since person Six is also in exp059. All 4 windows where the main estimate reaches 1 are in exp031.
+
+**The numbers to report, without exp031** (main estimate, 6363 windows, from `results/exp4_real_ratio_windows.csv`):
+
+| Windows | n | p10 | Median | p90 | Max |
+|---|---|---|---|---|---|
+| All activities | 6363 | 0.053 | 0.193 | 0.474 | 0.885 |
+| Room 1 | 3126 | 0.056 | 0.197 | 0.489 | 0.885 |
+| Room 2 | 3237 | 0.052 | 0.189 | 0.457 | 0.800 |
+| Walking | 1879 | 0.122 | 0.258 | 0.522 | 0.766 |
+| Walking, room 1 | 831 | 0.152 | 0.310 | 0.549 | 0.766 |
+| Walking, room 2 | 1048 | 0.099 | 0.240 | 0.499 | 0.701 |
+
+The median per person is 0.148 (One), 0.191 (Three), 0.210 (Two) and 0.233 (Six). No window reaches 1, also not with the upper estimate (max 0.924). Leaving exp031 out changes the overall median by less than 0.001 and the walking median from 0.264 to 0.258, so the conclusion does not depend on that recording.
 
 **What 0.947 means, looked at after seeing the result** (part 3 of `results/check_ratio_estimator.txt`). The limit came from simulated windows with full motion only. Real sit, stand and lie windows often hold a short move, and then the person's part does not average out within the window, which moves the phase more. Simulated with the measured spread of ratios:
 
