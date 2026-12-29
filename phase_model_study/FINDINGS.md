@@ -426,3 +426,12 @@ So the simplest baseline looked far worse than it is. Fixed, it is level with SW
 * Our own `benchmark/reference.py` band-pass had the same default and is fixed.
 * The classifier runs with a 2 to 80 Hz filter (0.272 against 0.311) used it, and one reason in `docs/ranking_rule.md` for scoring up to 200 Hz rests on them. **Rule for the recheck, fixed before running it:** if the fixed filter still scores below identity for all four development persons, the reason stands. If not, it is taken out and the band rests on the simulation part alone.
 
+**Result of the recheck** (4014 windows, conj pipeline, macro-F1 with one person left out):
+
+| | One | Two | Three | Six | Mean |
+|---|---|---|---|---|---|
+| Identity | 0.300 | 0.361 | 0.273 | 0.310 | 0.311 |
+| 2 to 80 Hz, scipy's default | 0.257 | 0.295 | 0.267 | 0.268 | 0.272 |
+| 2 to 80 Hz, fixed | 0.269 | 0.310 | 0.276 | 0.274 | 0.282 |
+
+For person Three the fixed filter is not below identity (0.276 against 0.273), so by the rule the reason is taken out of `docs/ranking_rule.md`. The mean is still lower and three of the four persons still lose, so there may be something useful above 80 Hz, but this is not used as evidence. Scoring from 1 to 200 Hz now rests on the simulation alone: falling has 50% of its energy below 80 Hz and 99% below 200 Hz.

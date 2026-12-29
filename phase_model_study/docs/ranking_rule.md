@@ -17,7 +17,7 @@ Nothing below changes after the first comparison run. If something has to change
 ## Scores
 
 - **Main score:** in-band NMSE, band 1 to 200 Hz, mean over validation windows. Lower is better.
-  Why 200 Hz: in simulation, falling has only 50% of its energy below 80 Hz but 99% below 200 Hz, and every motion is at 96% or more within 1 to 200 Hz. On real data, a 2 to 80 Hz filter lowered the classifier score for all 4 development persons (0.311 to 0.272), so content above 80 Hz carries information. (29 Dec 2026: that filter had the window-end problem of FINDINGS.md section 19, so this real-data part is being rechecked. The simulation part does not use the filter.)
+  Why 200 Hz: in simulation, falling has only 50% of its energy below 80 Hz but 99% below 200 Hz, and every motion is at 96% or more within 1 to 200 Hz. (Until 29 Dec 2026 a real-data result was given as a second reason. It did not hold up when rechecked, FINDINGS.md section 19.)
 - **Reported, not deciding:** full-band NMSE, correlation, SNR gain, runtime.
 - **Comparing pipelines:** NMSE is only used to rank methods within one pipeline. Pipelines are compared by the Doppler match in simulation (output frequency vs the true Doppler), and by classifier accuracy and the motion-band proxy on real data.
 - **Purity:** the score against the person's own path phase is one extra row.
