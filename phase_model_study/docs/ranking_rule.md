@@ -17,7 +17,7 @@ Nothing below changes after the first comparison run. If something has to change
 ## Scores
 
 - **Main score:** in-band NMSE, band 1 to 200 Hz, mean over validation windows. Lower is better.
-  Why 200 Hz: in simulation, falling has only 50% of its energy below 80 Hz but 99% below 200 Hz, and every motion is at 96% or more within 1 to 200 Hz. On real data, a 2 to 80 Hz filter lowered the classifier score for all 4 development persons (0.311 to 0.272), so content above 80 Hz carries information.
+  Why 200 Hz: in simulation, falling has only 50% of its energy below 80 Hz but 99% below 200 Hz, and every motion is at 96% or more within 1 to 200 Hz. On real data, a 2 to 80 Hz filter lowered the classifier score for all 4 development persons (0.311 to 0.272), so content above 80 Hz carries information. (29 Dec 2026: that filter had the window-end problem of FINDINGS.md section 19, so this real-data part is being rechecked. The simulation part does not use the filter.)
 - **Reported, not deciding:** full-band NMSE, correlation, SNR gain, runtime.
 - **Comparing pipelines:** NMSE is only used to rank methods within one pipeline. Pipelines are compared by the Doppler match in simulation (output frequency vs the true Doppler), and by classifier accuracy and the motion-band proxy on real data.
 - **Purity:** the score against the person's own path phase is one extra row.
@@ -26,7 +26,7 @@ Nothing below changes after the first comparison run. If something has to change
 
 - **Tuning:** 50 trials per method, same validation windows and seeds for every method. The hybrid gets 50 in total.
 - **Winner:** lowest main score. Methods within 0.02 NMSE of each other, or not significantly different by a paired Wilcoxon test with Holm correction, are tied.
-- **Round 1:** all methods on the conj pipeline, on validation windows. The top 2 to 3 by the main score go on, plus HG.
+- **Round 1:** all methods on the conj pipeline, on validation windows. The top 2 to 3 by the main score go on, plus HG. HG means both of Devika's versions, `hg_projection` and `hg_sparse`.
 - **Round 2:** the finalists plus HG on all 4 pipelines (paper, conj, conj with static removal, amplitude), on test windows and real data. Settings stay as tuned in Round 1. No retuning.
 
 ## Real data (OPERAnet)

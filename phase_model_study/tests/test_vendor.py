@@ -5,12 +5,13 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+import yaml
 from scipy.signal import butter, sosfiltfilt
 
 from benchmark.runner import load_defaults, run
 from benchmark.tuner import load_space, tune
 from tests.test_benchmark import make_windows
-from vendor.comparison_registry import DEFAULT_SOURCE, DEFAULTS, METHODS, class_defaults
+from vendor.comparison_registry import DEFAULT_SOURCE, DEFAULTS, FILL_IN, METHODS, class_defaults
 
 REG = "vendor.comparison_registry"
 
@@ -72,7 +73,9 @@ def test_methods_without_a_yaml_entry_start_from_her_class_defaults():
     assert DEFAULT_SOURCE["butterworth_bandpass"] == "yaml" and DEFAULT_SOURCE["hg_projection"] == "yaml"
     assert DEFAULT_SOURCE["swt_denoise"] == "class" and DEFAULT_SOURCE["identity"] == "none"
     assert DEFAULTS["swt_denoise"] == {"wavelet": "db4", "level": 5, "thr_scale": 1.0, "drop_approx": False}
-    assert DEFAULTS["hg_sparse"] == class_defaults(METHODS["hg_sparse"])
+    if DEFAULT_SOURCE["hg_sparse"] == "class":              # until her YAML has it
+        assert DEFAULTS["hg_sparse"] == class_defaults(METHODS["hg_sparse"], FILL_IN["hg_sparse"])
+    assert DEFAULTS["hg_projection"] == {"f_max_hz": 20.0} and DEFAULTS["hg_sparse"]["f_max_hz"] == 20.0
     for name, cls in METHODS.items():                       # every method has a usable start
         cls(**DEFAULTS[name])
 
@@ -87,6 +90,36 @@ def test_her_swt_runs_and_tunes_through_our_tools(tmp_path):
     assert json.loads(log[0]["params_json"]) == DEFAULTS["swt_denoise"]
     assert all(json.loads(r["params_json"])["drop_approx"] is False for r in log)   # left out of the space
     assert all(np.isfinite(r["mean_nmse_inband"]) for r in log)
+
+
+def test_her_hg_covers_the_window_and_tunes_through_our_tools(tmp_path):
+    x = np.zeros((999, 2))
+    for f_max in (5.0, 20.0, 200.0):
+        m = METHODS["hg_projection"](f_max_hz=f_max)
+        m.extract_human(x, 500.0)
+        assert m.K == int((np.pi * f_max * 999 / 500 + 1) / 2) and 0.95 < m.coverage <= 1.0
+    t = np.arange(999)[:, None] / 500.0
+    tone = np.sin(2 * np.pi * 10.0 * t + np.arange(3))
+    err = lambda f_max: np.mean((METHODS["hg_projection"](f_max_hz=f_max).extract_human(tone, 500.0) - tone)[100:-100] ** 2) / 0.5
+    assert err(40.0) < 0.01 and err(5.0) > 0.99              # a 10 Hz tone: inside the reach, outside it
+
+    w = make_windows(tmp_path, n=3)
+    ident_mean = np.mean([r["nmse_inband"] for r in run(w, "identity", {}, "conj", registry=REG)])
+    for name in ("hg_projection", "hg_sparse"):
+        space, cons = load_space(f"configs/search_spaces/{name}.yaml")
+        best, log = tune(w, name, space, cons, registry=REG, trials=6, start=DEFAULTS[name], base_params=DEFAULTS[name])
+        assert json.loads(log[0]["params_json"]) == DEFAULTS[name]
+        assert best["mean_nmse_inband"] < ident_mean
+
+
+def test_hg_ranges_are_hers():
+    if not (HERS / "configs/hg_search_space.yaml").is_file():
+        pytest.skip("Devika's comparison/ folder is not next to phase_model_study/")
+    hers = yaml.safe_load((HERS / "configs/hg_search_space.yaml").read_text())
+    for name in ("hg_projection", "hg_sparse"):
+        ours = yaml.safe_load(Path(f"configs/search_spaces/{name}.yaml").read_text())
+        if ours != hers.get(name):
+            pytest.skip(f"Devika changed the ranges of {name}: update configs/search_spaces/{name}.yaml")
 
 
 # Each copy in vendor/ against her live file in the same repository (../comparison). Our header

@@ -1,0 +1,22 @@
+1. White phase noise through a 1 to 30 Hz band-pass: what is left (rms, rad per sample)
+the signal is continued            first 0.1 s  0.1 to 0.5 s    middle
+odd, short (scipy's default)           0.04030       0.01256   0.00373
+odd, whole window                      0.03713       0.01181   0.00321
+even, short                            0.01523       0.00470   0.00250
+even, whole window                     0.00298       0.00234   0.00235
+
+2. Butterworth, 50 trials each (in-band NMSE, lower is better)
+method                    tuning   check   settings
+butterworth_bandpass       0.959   0.963   {"f_hi_hz": 31.713607, "f_lo_hz": 3.762307, "order": 4}
+butterworth_even           0.708   0.710   {"f_hi_hz": 30.40426, "f_lo_hz": 0.850378, "order": 4}
+
+3. The other methods on the check windows
+method                      NMSE   with ends mirrored out   error at the ends / in the middle
+stft_mask                  0.727                    0.732                                0.38
+swt_denoise                0.712                    0.710                                0.43
+pca_denoise                0.808                    0.815                                0.43
+robust_pca                 0.806                    0.836                                0.47
+ssa_denoise                0.961                    0.960                                0.53
+swt_pca                    0.577                    0.595                                0.29
+hg_projection              0.754                    0.742                                0.44
+hg_sparse                  0.741                    0.737                                0.41

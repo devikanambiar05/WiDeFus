@@ -99,7 +99,21 @@ Her method, our search space (`configs/search_spaces/swt_denoise.yaml`). Guide 5
 | `thr_scale` | 0.4 to 4, log | Best near 2 to 3 on noisy windows and 0.75 on clean ones; 0.25 lost on both. |
 | `drop_approx` | not searched (false, her default) | In theta, a phase difference, the slow drift it is meant to remove is already gone, and the deepest band holds the person's slow movement. Dropping it was worse at every level from 2 to 6 and every threshold: 0.28 to 0.94 against 0.19 on clean windows. |
 
-Her HG projection and HG sparse are copied in too, but get no search space until their window coverage is fixed: with K too small for `f_max_hz`, the basis covers only the middle of the window and the rest of the output is zero (K = 60 at 200 Hz covers 9% of a 2 s window).
+### Search ranges for Devika's hg_projection and hg_sparse
+
+Her methods and her ranges (`comparison/configs/hg_search_space.yaml`, commit e797fa3), one file per method for our tuner. Since that commit the number of modes and the width of the basis follow from `f_max_hz`, so the basis covers the whole 2 s window (before, K = 60 at 200 Hz covered 9% of it).
+
+What we checked before adding them:
+
+| Question | Answer |
+|---|---|
+| Does the basis reach `f_max_hz` and stop there? | Yes in the middle of the window. A tone at 0.4 of `f_max_hz` comes back with under 3% error, one at 1.3 times is removed. |
+| And near the window ends? | It keeps only lower frequencies there: HG modes cover an ellipse in time and frequency, not a rectangle. In the outer 0.2 s the same tone loses 25 to 42% of its energy. This belongs to the method. |
+| Is HG held back by stopping at the window length? | No. Wider bases with more modes gave 0.748 at best against 0.759, inside the tie margin of 0.02. |
+| Does the sparse solver stop too early? | No. Running it to 3000 iterations moved the in-band NMSE by at most 0.0015. |
+| What does `ridge` do? | The basis is orthogonal, so it only makes the output smaller (0.1 divides it by about 1.1). It is not in her ranges, which is right. |
+
+`hg_sparse` has no `f_max_hz` in her `baseline_config.yaml` yet, so our registry starts it at 20 Hz, where her file starts `hg_projection`.
 
 ## Check on our test windows
 
@@ -115,6 +129,16 @@ Her HG projection and HG sparse are copied in too, but get no search space until
 | robust_pca | 0.806 | 0.807 | 149.4 | lam_scale 0.95 |
 | ssa_denoise | 0.947 | 0.961 | 136.2 | joint, window 0.82 s, 3 components |
 | swt_pca | 0.530 | 0.577 | 6.3 | SWT first, db4, level 2, thr_scale 1.87, floor_scale 1.67 |
+
+Added 29 Dec 2026, same windows, trials and seed:
+
+| Method | Tuning | Check | ms per window | Winning settings |
+|---|---|---|---|---|
+| hg_projection (Devika) | 0.751 | 0.754 | 12 | f_max 34.7 Hz |
+| hg_sparse (Devika) | 0.734 | 0.742 | 35 | f_max 42.5 Hz, alpha_h 0.048, alpha_d 0.087, eps_rel 0.0002 |
+| Butterworth with the window ends mirrored | 0.708 | 0.710 | 3 | 0.85 to 30.4 Hz, order 4 |
+
+The Butterworth row in the first table is not a fair score: its filter leaves a slow swing at the window ends that comes from a default setting (FINDINGS.md section 19). With that fixed it is level with SWT and better than both HG methods on these windows.
 
 Every check score is within 0.06 of its tuning score, and every winner sits inside its range or at an end that was tested beyond: the hybrid's level 2 is the bottom of its range, and level 1 did worse (0.60 against 0.51 on noisy windows). SSA's best window (0.82 s) is near the guide's top of 1 s, where longer windows barely helped.
 

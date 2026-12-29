@@ -3,7 +3,7 @@ Round 2 on simulated windows (docs/ranking_rule.md): the finalists from Round 1,
 Round 1 tuned (no retuning), plus identity, on all 4 pipelines, on the test windows.
 
     python -m benchmark.round2_sim --windows path/to/manifest.csv --round1 merged/results.csv \\
-        --methods stft_mask swt_pca hg --out-dir results/round2_sim
+        --methods stft_mask swt_pca hg_sparse --out-dir results/round2_sim
 
 --round1 is either the Round 1 output folder (holds tuning/<method>__conj__best.json) or the merged
 results.csv of the cloud run. A finalist without Round 1 settings stops the run.

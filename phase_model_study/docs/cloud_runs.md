@@ -10,7 +10,7 @@ windows, other settings or changed method code is never mixed in: the tuner refu
 
 ```bash
 python -m benchmark.cloud_round1 --windows path/to/manifest.csv \
-    --methods identity butterworth_bandpass stft_mask swt_denoise pca_denoise robust_pca ssa_denoise swt_pca \
+    --methods identity butterworth_bandpass stft_mask swt_denoise pca_denoise robust_pca ssa_denoise swt_pca hg_projection hg_sparse \
     --out-dir results/cloud
 ```
 

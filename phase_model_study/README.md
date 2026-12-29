@@ -114,7 +114,7 @@ output folder or the merged `results.csv` of the cloud run; settings are never r
 
 ```bash
 python -m benchmark.round2_sim --windows path/to/manifest.csv \
-    --round1 path/to/merged/results.csv --methods <finalists> hg
+    --round1 path/to/merged/results.csv --methods <finalists> hg_projection hg_sparse
 ```
 
 The report is `results/round2_sim/round2_sim.md`. A stopped run goes on when started again.
@@ -124,10 +124,10 @@ tuning files, never retuned):
 
 ```bash
 python -m benchmark.round2_real --windows ~/research/data/operanet_windows/manifest.csv \
-    --round1 results/round1 --methods <finalists> hg
+    --round1 results/round1 --methods <finalists> hg_projection hg_sparse
 # final numbers, once, after the development run is decided (needs the held-out windows):
 python -m benchmark.round2_real --windows ~/research/data/operanet_windows/manifest.csv \
-    --round1 results/round1 --methods <finalists> hg --final
+    --round1 results/round1 --methods <finalists> hg_projection hg_sparse --final
 ```
 
 It skips whatever is already done, so a stopped run carries on. Tables go to `results/round2/round2_real.md`.
@@ -141,6 +141,7 @@ Single experiments can be run on their own, for example `python -m experiments.e
 | `experiments/exp2_amplitude_ratio.py` | At what moving/static ratio does the pipeline start to work? | sim |
 | `experiments/exp3_penalty_split.py` | Is the human/interference split physical or set by the penalties? | sim |
 | `experiments/exp4_real_ratio.py` | What is the moving/static ratio in real rooms? | OPERAnet |
+| `experiments/check_window_ends.py` | Does any method lose points only at the ends of a window? | our test windows |
 | `experiments/check_ratio_estimator.py` | Does Experiment 4 read the ratio right, below and above 1? | simulation with known truth |
 | `experiments/exp5_real_phase.py` | Do per-packet phase offsets cancel over time? (test A only) | OPERAnet |
 | `experiments/exp5b_diagnostics.py` | Doppler speed check, Hermite-band share, slow-band rise | OPERAnet |

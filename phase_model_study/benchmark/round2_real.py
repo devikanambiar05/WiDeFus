@@ -3,7 +3,7 @@ Round 2 on real data (docs/ranking_rule.md): the finalists from Round 1, with th
 tuned (no retuning), plus identity, on all 4 pipelines, scored by the frozen classifier.
 
     python -m benchmark.round2_real --windows ~/research/data/operanet_windows/manifest.csv \\
-        --round1 results/round1 --methods stft_mask pca_denoise hg --registry methods.registry
+        --round1 results/round1 --methods stft_mask pca_denoise hg_sparse --registry methods.registry
 
 Settings come from <round1>/tuning/<method>__conj__best.json, which the tuner writes, or from the
 merged results.csv of the cloud run if --round1 is a file. A finalist without settings stops the run: no method is ever scored with starting settings by mistake.

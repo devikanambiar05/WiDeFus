@@ -154,3 +154,17 @@ def test_wrong_output_shape_is_caught(tmp_path):
             run(make_windows(tmp_path, n=1), "bad", {}, "conj")
     finally:
         del reference.METHODS["bad"]
+
+
+def test_reference_bandpass_leaves_no_swing_at_the_window_ends():
+    from benchmark.reference import BandpassMethod
+    noise = np.diff(np.random.default_rng(0).standard_normal((1000, 100)) * 0.035, axis=0)
+    left = {pad: BandpassMethod(f_lo=1.0, f_hi=30.0, pad=pad).extract_human(noise, 500.0) for pad in ("even", "odd")}
+    ends = lambda y: np.sqrt(np.mean(y[:50] ** 2) / np.mean(y[400:600] ** 2))
+    assert ends(left["even"]) < 2 and ends(left["odd"]) > 5
+
+
+def test_window_end_check_runs(tmp_path):
+    from experiments import check_window_ends as cwe
+    cwe.main(["--trials", "2", "--envs", "1", "--methods", "hg_projection", "--out", str(tmp_path / "x.txt")])
+    assert "butterworth_even" in (tmp_path / "x.txt").read_text()

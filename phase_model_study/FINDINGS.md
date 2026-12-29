@@ -401,3 +401,28 @@ The median per person is 0.148 (One), 0.191 (Three), 0.210 (Two) and 0.233 (Six)
 A ratio of 1 gives at most 0.78 with either kind of motion, far below every real recording, exp031 included. The largest real deviations look like the measured ratios and not like twice those. The typical real deviation (7.5 degrees) is larger than simulated (1.8 to 4.0), so the ratios may be somewhat higher than the amplitude says, but not near 1. This part was done after seeing the data, so it explains the number and does not overrule the rule.
 
 With short moves the main estimate still reads about 14% high in the middle, with a wider spread (0.90 to 1.44 times the true ratio at 0.3).
+
+## 19. The Butterworth baseline was damaged at the window ends (29 Dec 2026)
+
+**What we saw.** While checking Devika's new HG methods, a Butterworth band-pass from 1 to 30 Hz scored 1.28 where an HG basis with nearly the same reach scored 0.76. Two filters that keep the same frequencies should score about the same.
+
+**Cause.** A zero-phase filter has to continue the signal past both ends of the window. scipy's default mirrors it around the end sample (padtype "odd"). That fits a smooth signal. Our input is a phase difference, where a single sample is mostly noise, so the continuation starts from a wrong level and the filter turns the step into a slow swing. With pure noise in, the default leaves 11 times more in the first 0.1 s than in the middle of the window. With the whole window mirrored plainly (padtype "even") it is 1.3 times.
+
+**Effect on our test windows** (`python -m experiments.check_window_ends`, same trials and windows for both):
+
+| Butterworth | Tuning | Check |
+|---|---|---|
+| scipy's default | 0.959 | 0.963 |
+| Whole window mirrored | 0.708 | 0.710 |
+
+So the simplest baseline looked far worse than it is. Fixed, it is level with SWT (0.712) and ahead of both HG methods (0.754 and 0.742). The hybrid still leads (0.577).
+
+**The other methods do not have this problem.** Letting each one see the window with its ends mirrored outwards changed its score by at most 0.03, and none got better by more than 0.012.
+
+**We had seen a part of it.** Section 13.5 found the ringing on real data on 18 Dec and cut the window ends for the motion proxy. We took it as a property of zero-phase filters and kept it in the simulation score. It is a property of one default setting.
+
+**What it touches:**
+* `comparison/methods/baselines.py` is Devika's file, so the fix is hers: `sosfiltfilt(sos, theta, axis=0, padtype="even", padlen=theta.shape[0] - 1)`. No Round 1 on the real benchmark has been run, so nothing has to be repeated.
+* Our own `benchmark/reference.py` band-pass had the same default and is fixed.
+* The classifier runs with a 2 to 80 Hz filter (0.272 against 0.311) used it, and one reason in `docs/ranking_rule.md` for scoring up to 200 Hz rests on them. **Rule for the recheck, fixed before running it:** if the fixed filter still scores below identity for all four development persons, the reason stands. If not, it is taken out and the band rests on the simulation part alone.
+

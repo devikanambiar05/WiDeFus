@@ -10,7 +10,7 @@ on:
     inputs:
       methods:
         description: Methods, as a JSON list
-        default: '["identity", "butterworth_bandpass", "stft_mask", "swt_denoise", "pca_denoise", "robust_pca", "ssa_denoise", "swt_pca"]'
+        default: '["identity", "butterworth_bandpass", "stft_mask", "swt_denoise", "pca_denoise", "robust_pca", "ssa_denoise", "swt_pca", "hg_projection", "hg_sparse"]'
       data:
         description: testbed (our test windows, to try the workflow) or generator (Devika's benchmark set)
         type: choice

@@ -1,0 +1,8 @@
+# Devika's hg_sparse (vendor/comparison_methods/baselines.py, commit e797fa3). Her ranges, from
+# comparison/configs/hg_search_space.yaml, one file per method for our tuner. Checked on our two-antenna
+# test windows (docs/our_methods.md): the best trial is inside every range.
+# K and sigma follow from f_max_hz.
+f_max_hz: {type: float, low: 5, high: 200, log: true}
+alpha_h: {type: float, low: 0.01, high: 0.2}
+alpha_d: {type: float, low: 0.01, high: 0.2}
+eps_rel: {type: float, low: 0.0001, high: 0.1, log: true}

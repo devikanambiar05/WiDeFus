@@ -1,0 +1,6 @@
+# Devika's hg_projection (vendor/comparison_methods/baselines.py, commit e797fa3). Her ranges, from
+# comparison/configs/hg_search_space.yaml, one file per method for our tuner. Checked on our two-antenna
+# test windows (docs/our_methods.md): the best f_max_hz is near 35, well inside the range.
+# K and sigma follow from f_max_hz. ridge is left out, as in her file: the basis is orthogonal, so it only
+# makes the output smaller.
+f_max_hz: {type: float, low: 5, high: 200, log: true}

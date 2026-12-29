@@ -8,7 +8,8 @@ hg_projection, hg_sparse, swt_denoise).
 
 DEFAULTS holds each method's starting settings: her YAML (vendor/comparison_configs/
 baseline_config.yaml) where it has an entry, otherwise the default values in her class's
-__init__ (swt_denoise and hg_sparse have no YAML entry yet). The runner and classifier use them
+__init__ (swt_denoise and hg_sparse have no YAML entry yet; FILL_IN holds the one value that
+neither of the two gives). The runner and classifier use them
 when no --params are given, and the tuner uses them as its first trial and for any setting the
 search space leaves out. DEFAULT_SOURCE says which of the two each method's start came from.
 
@@ -27,12 +28,14 @@ from vendor.comparison_methods import baselines  # noqa: F401  (registers her me
 METHODS = base._METHODS
 
 
-def class_defaults(cls):
-    """Default values of cls.__init__, or None if any setting has no default."""
+def class_defaults(cls, fill_in=None):
+    """Default values of cls.__init__ (fill_in: values for settings without one), or None if one is missing."""
+    fill_in = fill_in or {}
     params = [p for name, p in inspect.signature(cls.__init__).parameters.items() if name != "self"]
-    if any(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) or p.default is p.empty for p in params):
+    if any(p.kind in (p.VAR_POSITIONAL, p.VAR_KEYWORD) or (p.default is p.empty and p.name not in fill_in)
+           for p in params):
         return None
-    return {p.name: p.default for p in params}
+    return {p.name: fill_in.get(p.name, p.default) for p in params}
 
 
 _CONFIG = Path(__file__).parent / "comparison_configs" / "baseline_config.yaml"
@@ -45,9 +48,13 @@ _missing = sorted(set(DEFAULTS) - set(METHODS))
 if _missing:
     raise ImportError(f"starting settings for methods that are not registered: {_missing}")
 
+# Settings that have no default in her class and no entry in her YAML yet. Used only while that is so:
+# hg_sparse starts where her YAML starts hg_projection.
+FILL_IN = {"hg_sparse": {"f_max_hz": 20.0}}
+
 for _name, _cls in METHODS.items():
     if _name not in DEFAULTS:
-        _start = class_defaults(_cls)
+        _start = class_defaults(_cls, FILL_IN.get(_name, {}))
         if _start is not None:
             DEFAULTS[_name] = _start
             DEFAULT_SOURCE[_name] = "class"

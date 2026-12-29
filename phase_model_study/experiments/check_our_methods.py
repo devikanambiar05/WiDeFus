@@ -26,7 +26,7 @@ from experiments.method_testbed import write_windows
 
 REG = "methods.registry"
 METHODS = ("butterworth_bandpass", "stft_mask", "swt_denoise", "pca_denoise", "robust_pca", "ssa_denoise",
-           "swt_pca")
+           "swt_pca", "hg_projection", "hg_sparse")
 
 
 def main():
