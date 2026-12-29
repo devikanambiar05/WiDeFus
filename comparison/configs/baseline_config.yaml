@@ -1,3 +1,4 @@
+
 butterworth_bandpass:
   f_lo_hz: 1.0
   f_hi_hz: 200.0
@@ -11,5 +12,4 @@ stft_mask:
   thr_scale: 1.0
 
 hg_projection:
-  K: 60
   f_max_hz: 20.0

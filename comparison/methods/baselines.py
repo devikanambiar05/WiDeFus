@@ -176,29 +176,60 @@ class STFTMask(Method):
 
 register_method(STFTMask)
 
+
 class HGProjection(Method):
     """
-    Hermite-Gaussian projection baseline.
-
-    Projects each subcarrier's phase signal onto a Hermite-Gaussian
-    basis using SVD-based least squares.
+    Hermite-Gaussian projection using automatically derived basis parameters.
     """
 
     name = "hg_projection"
 
-    def __init__(self, K=60, f_max_hz=20.0):
-        super().__init__(K=K, f_max_hz=f_max_hz)
-
-        if not isinstance(K, int) or K < 1:
-            raise ValueError("K must be a positive integer.")
+    def __init__(
+        self,
+        f_max_hz,
+        k_fraction=1.0,
+        ridge=0.0,
+        energy_threshold=None,
+        wiener=False,
+    ):
+        super().__init__(
+            f_max_hz=f_max_hz,
+            k_fraction=k_fraction,
+            ridge=ridge,
+            energy_threshold=energy_threshold,
+            wiener=wiener,
+        )
 
         if not np.isfinite(f_max_hz) or f_max_hz <= 0:
             raise ValueError("f_max_hz must be positive and finite.")
 
+        if not np.isfinite(k_fraction) or not (0 < k_fraction <= 1):
+            raise ValueError("k_fraction must be in the interval (0, 1].")
 
-        self.K = K
+        if not np.isfinite(ridge) or ridge < 0:
+            raise ValueError("ridge must be non-negative and finite.")
+
+        if energy_threshold is not None:
+            raise NotImplementedError(
+                "energy_threshold is not implemented yet. Use None."
+            )
+
+        if wiener:
+            raise NotImplementedError(
+                "Wiener filtering is not implemented for HGProjection yet."
+            )
+
         self.f_max_hz = float(f_max_hz)
+        self.k_fraction = float(k_fraction)
+        self.ridge = float(ridge)
+
+        # These are calculated when the input window is received.
+        self.K = None
+        self.sigma_s = None
+        self.sigma_samples = None
         self.reach_hz = None
+        self.coverage = None
+        self.coefficients = None
 
     def extract_human(self, theta, fs, aux=None):
         theta = np.asarray(theta, dtype=float)
@@ -216,51 +247,110 @@ class HGProjection(Method):
             raise ValueError("f_max_hz must be below the Nyquist frequency.")
 
         T = theta.shape[0]
+        window_s = T / fs
 
-        # Convert the guide's temporal spread from seconds to samples.
-        sigma_s = np.sqrt(2 * self.K + 1) / (
-            2 * np.pi * self.f_max_hz
+        # Derive the full basis size from the requested frequency.
+        full_K = int(
+            np.floor((np.pi * self.f_max_hz * window_s + 1) / 2)
         )
-        sigma_samples = sigma_s * fs
 
-        # Reject a basis whose support exceeds the half-window.
-        if np.sqrt(2 * self.K + 1) * sigma_samples > T / 2:
+        # Optional compression study: retain fewer modes.
+        self.K = max(1, int(np.floor(full_K * self.k_fraction)))
+
+        # Derive temporal spread using the actual retained K.
+        self.sigma_s = (
+            np.sqrt(2 * self.K - 1)
+            / (2 * np.pi * self.f_max_hz)
+        )
+        self.sigma_samples = self.sigma_s * fs
+
+        # Calculate basis coverage and frequency reach.
+        self.coverage = (
+            (2 * self.K - 1)
+            / (np.pi * self.f_max_hz * window_s)
+        )
+
+        self.reach_hz = (
+            np.sqrt(2 * self.K - 1) * fs
+            / (2 * np.pi * self.sigma_samples)
+        )
+
+        if self.coverage > 1.0 + 1e-9:
             raise ValueError(
-                "HG basis support exceeds the available time window."
+                f"HG basis exceeds the window: coverage={self.coverage:.3f}"
             )
 
-        self.reach_hz = np.sqrt(2 * self.K + 1) * fs / (
-            2 * np.pi * sigma_samples
-        )
+        if self.coverage < 0.9:
+            import warnings
+            warnings.warn(
+                f"HG basis covers only {self.coverage:.1%} of the window.",
+                RuntimeWarning,
+            )
+
+        if self.k_fraction < 1.0:
+            import warnings
+            warnings.warn(
+                f"k_fraction={self.k_fraction} reduces HG coverage "
+                f"to {self.coverage:.1%}.",
+                RuntimeWarning,
+            )
 
         H = generate_hermite_basis(
             num_samples=T,
             num_basis=self.K,
-            sigma=sigma_samples,
+            sigma=self.sigma_samples,
         )
 
-        # SVD-based least-squares solution for all subcarriers.
-        coefficients, _, _, _ = np.linalg.lstsq(H, theta, rcond=None)
+        # SVD-based least squares / ridge regression.
+        U, singular_values, Vh = np.linalg.svd(
+            H,
+            full_matrices=False,
+        )
 
-        return H @ coefficients
+        if self.ridge == 0:
+            # Preserve the ordinary least-squares solution.
+            self.coefficients, _, _, _ = np.linalg.lstsq(
+                H,
+                theta,
+                rcond=None,
+            )
+        else:
+            # Dimensionless ridge strength.
+            lam = self.ridge * singular_values[0] ** 2
+
+            factors = singular_values / (
+                singular_values**2 + lam
+            )
+
+            self.coefficients = Vh.T @ (
+                factors[:, None] * (U.T @ theta)
+            )
+
+        return H @ self.coefficients
 
 
 register_method(HGProjection)
 
+
 class HGSparse(Method):
+    """
+    Hermite-Gaussian sparse decomposition.
+
+    K and sigma are derived automatically from f_max_hz.
+    The underlying sparse decomposition solver is unchanged.
+    """
+
     name = "hg_sparse"
 
     def __init__(
         self,
-        K=60,
-        f_max_hz=20.0,
+        f_max_hz,
         alpha_h=0.05,
         alpha_d=0.05,
         eps_rel=1e-3,
         wiener=False,
     ):
         super().__init__(
-            K=K,
             f_max_hz=f_max_hz,
             alpha_h=alpha_h,
             alpha_d=alpha_d,
@@ -268,59 +358,96 @@ class HGSparse(Method):
             wiener=wiener,
         )
 
-        if not isinstance(K, int) or K <= 0:
-            raise ValueError("K must be a positive integer")
-
         if not np.isfinite(f_max_hz) or f_max_hz <= 0:
-            raise ValueError("f_max_hz must be positive")
+            raise ValueError("f_max_hz must be positive and finite.")
 
         if not (0 < alpha_h < 1) or not (0 < alpha_d < 1):
-            raise ValueError("alpha_h and alpha_d must be between 0 and 1")
+            raise ValueError("alpha_h and alpha_d must be between 0 and 1.")
 
         if not np.isfinite(eps_rel) or eps_rel < 0:
-            raise ValueError("eps_rel must be non-negative")
+            raise ValueError("eps_rel must be non-negative.")
 
         if not isinstance(wiener, bool):
-            raise ValueError("wiener must be a boolean")
+            raise ValueError("wiener must be a boolean.")
 
-        self.K = K
-        self.f_max_hz = f_max_hz
+        if wiener:
+            raise NotImplementedError(
+                "Wiener filtering is not implemented for HGSparse yet."
+            )
+
+        self.f_max_hz = float(f_max_hz)
         self.alpha_h = alpha_h
         self.alpha_d = alpha_d
         self.eps_rel = eps_rel
         self.wiener = wiener
 
+        self.K = None
+        self.sigma_s = None
+        self.sigma_samples = None
+        self.reach_hz = None
+        self.coverage = None
+
     def extract_human(self, theta, fs, aux=None):
         theta = np.asarray(theta, dtype=float)
 
         if theta.ndim != 2 or theta.shape[0] < 2:
-            raise ValueError("theta must be a 2D array with at least 2 samples")
+            raise ValueError(
+                "theta must be a 2D array with at least 2 samples."
+            )
 
         if not np.all(np.isfinite(theta)):
-            raise ValueError("theta must contain only finite values")
+            raise ValueError("theta must contain only finite values.")
 
         if not np.isfinite(fs) or fs <= 0:
-            raise ValueError("fs must be positive")
+            raise ValueError("fs must be positive and finite.")
 
         if self.f_max_hz >= fs / 2:
-            raise ValueError("f_max_hz must be below the Nyquist frequency")
+            raise ValueError("f_max_hz must be below the Nyquist frequency.")
 
         T, M = theta.shape
+        window_s = T / fs
 
-        sigma_s = np.sqrt(2 * self.K + 1) / (
-            2 * np.pi * self.f_max_hz
+        # Derive K and sigma from the requested frequency.
+        self.K = int(
+            np.floor((np.pi * self.f_max_hz * window_s + 1) / 2)
         )
-        sigma_samples = sigma_s * fs
+        self.K = max(1, self.K)
 
-        if np.sqrt(2 * self.K + 1) * sigma_samples > T / 2:
-            raise ValueError("HG basis support exceeds signal length")
+        self.sigma_s = (
+            np.sqrt(2 * self.K - 1)
+            / (2 * np.pi * self.f_max_hz)
+        )
+        self.sigma_samples = self.sigma_s * fs
+
+        self.coverage = (
+            (2 * self.K - 1)
+            / (np.pi * self.f_max_hz * window_s)
+        )
+
+        self.reach_hz = (
+            np.sqrt(2 * self.K - 1) * fs
+            / (2 * np.pi * self.sigma_samples)
+        )
+
+        if self.coverage > 1.0 + 1e-9:
+            raise ValueError(
+                f"HG basis exceeds the window: coverage={self.coverage:.3f}"
+            )
+
+        if self.coverage < 0.9:
+            import warnings
+            warnings.warn(
+                f"HG basis covers only {self.coverage:.1%} of the window.",
+                RuntimeWarning,
+            )
 
         H = generate_hermite_basis(
             num_samples=T,
             num_basis=self.K,
-            sigma=sigma_samples,
+            sigma=self.sigma_samples,
         )
 
+        # Existing sparse decomposition solver.
         lam_h, lam_d = default_lambdas(
             theta,
             H,
@@ -345,6 +472,7 @@ class HGSparse(Method):
             human = wiener_denoise(human)
 
         return human
+
 
 register_method(HGSparse)
 
